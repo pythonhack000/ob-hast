@@ -15,6 +15,7 @@ const T = {
     state: { ok: "Исправен", service: "Требует обслуживания", repair: "Требует ремонта" } as Record<State, string>,
     start: (o: string) => `Осмотр: ${o}.\n\nОтправьте точку кнопкой внизу, выберите состояние, напишите замечание и пришлите фото, в любом порядке. Всё отправили: «Сохранить».`,
     got: (what: string, missing: string[]) => `Записали: ${what}.${missing.length ? ` Ещё не хватает: ${missing.join(", ")}.` : " Всё заполнено, нажмите «Сохранить»."}`,
+    left: (missing: string[]) => (missing.length ? `Не хватает: ${missing.join(", ")}.` : "Всё заполнено, нажмите «Сохранить»."),
     what: { point: "точка", photo: "фото", note: "замечание" } as Record<string, string>,
     saved: (code: string) => `Осмотр объекта ${code} сохранён, диспетчер его видит.`,
     draft: (code: string, missing: string[]) => `Осмотр объекта ${code} сохранён черновиком: не хватает ${missing.join(", ")}. Дополнить можно в любой момент, диспетчер видит, чего нет.`,
@@ -27,6 +28,7 @@ const T = {
     state: { ok: "Солим", service: "Хизматрасонӣ лозим", repair: "Таъмир лозим" } as Record<State, string>,
     start: (o: string) => `Муоина: ${o}.\n\nНуқтаро бо тугмаи поён фиристед, ҳолатро интихоб кунед, эзоҳ нависед ва акс фиристед, бо ҳар тартибе. Ҳамаашро фиристодед: «Захира».`,
     got: (what: string, missing: string[]) => `Сабт шуд: ${what}.${missing.length ? ` Ҳанӯз намерасад: ${missing.join(", ")}.` : " Ҳама пур шуд, «Захира»-ро пахш кунед."}`,
+    left: (missing: string[]) => (missing.length ? `Намерасад: ${missing.join(", ")}.` : "Ҳама пур шуд, «Захира»-ро пахш кунед."),
     what: { point: "нуқта", photo: "акс", note: "эзоҳ" } as Record<string, string>,
     saved: (code: string) => `Муоинаи иншооти ${code} захира шуд, диспетчер онро мебинад.`,
     draft: (code: string, missing: string[]) => `Муоинаи иншооти ${code} ҳамчун сиёҳнавис захира шуд: ${missing.join(", ")} намерасад. Ҳар вақт илова кардан мумкин, диспетчер мебинад, ки чӣ нест.`,
@@ -62,7 +64,7 @@ export async function listObjects(m: Member, lang: Lang) {
 async function resume(m: Member, lang: Lang, r: Row) {
   await setAwaiting(m, `insp:${r.id}`);
   await say(m.chat_id, T[pick(lang)].start(title(r)), collecting(lang));
-  return say(m.chat_id, T[pick(lang)].got("—", fieldGaps(r)).replace(/^[^.]+\.\s*/, ""), stateButtons(lang, r.id));
+  return say(m.chat_id, T[pick(lang)].left(fieldGaps(r)), stateButtons(lang, r.id));
 }
 
 // o: a new inspection of this object, f: go back to a draft the dispatcher asked about, q: the state of an inspection
@@ -104,7 +106,7 @@ export async function onInspectMessage(m: Member, lang: Lang, id: number, msg: R
     change.note = [old.note, note].filter(Boolean).join("\n").slice(0, 2000);
     got.push(t.what.note);
   }
-  if (!got.length) return say(m.chat_id, t.got("—", fieldGaps(r)).replace(/^[^.]+\.\s*/, ""), stateButtons(lang, id));
+  if (!got.length) return say(m.chat_id, t.left(fieldGaps(r)), stateButtons(lang, id));
   await must(db.from("inspections").update({ ...change, updated_at: new Date().toISOString() }).eq("id", id));
   return say(m.chat_id, t.got(got.join(", "), fieldGaps((await record(id))!)), collecting(lang));
 }
