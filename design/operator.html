@@ -26,7 +26,15 @@
   .what { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: baseline; }
   .what i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
   .what b { font-weight: 600; }
+  .steps { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 6px; }
+  .steps i { height: 4px; border-radius: 2px; background: var(--line); transform-origin: left; }
+  .steps i.did { background: var(--water); }
+  .steps i.now { background: rgba(10, 127, 151, .3); }
+  .steps i.fresh { animation: fill .5s cubic-bezier(.2, .7, .2, 1); }
+  @keyframes fill { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .steps i.fresh { animation: none; } }
   .track { margin: 0 0 8px; font-size: 13px; line-height: 1.7; color: var(--ink3); }
+  .track b { color: var(--ink2); font-weight: 500; }
   .track span { white-space: nowrap; }
   .track i { font-style: normal; }
   .track .did { color: var(--ink2); }
@@ -396,15 +404,21 @@
   }
 
   // where the job stands, step by step; a job the crew found itself starts with the photo already taken
-  const TRACK = [['assigned', 'выдан'], ['taken', 'принял'], ['arrived', 'на месте'], ['before', 'фото до'], ['eta', 'причина и срок'], ['after', 'фото после'], ['accepted', 'принято']];
+  const seen = {};
+  const TRACK = [['assigned', 'выдан'], ['taken', 'принял'], ['arrived', 'на месте'], ['before', 'фото до'], ['cause', 'причина и срок'], ['after', 'фото после'], ['accepted', 'принято']];
   function track(r) {
     const back = r.work.findLastIndex(w => w.step === 'returned'), found = r.work.find(w => w.step === 'found');
     const at = (step, i) => found && i < 4 ? found : r.work.filter((w, j) => w.step === step && (i < 5 || j > back)).at(-1);
-    const next = TRACK.findIndex(([step], i) => !at(step, i));
-    return `<p class="track">${TRACK.map(([step, label], i) => {
-      const w = at(step, i);
-      return `<span class="${w ? 'did' : i === next ? 'now' : ''}">${label}${w ? ` <time>${hhmm(w.at)}</time>` : ''}</span>`;
-    }).join(' <i>→</i> ')}</p>`;
+    const next = TRACK.findIndex(([step], i) => !at(step, i)), last = next < 0 ? TRACK.length - 1 : next - 1;
+    // the segment that got done since the last redraw fills in once; the rest are drawn still
+    const fresh = seen[r.id] !== undefined && seen[r.id] < last;
+    seen[r.id] = last;
+    const w = last >= 0 && at(TRACK[last][0], last);
+    return `<div class="steps" role="img" aria-label="Шаг ${last + 1} из ${TRACK.length}">${TRACK.map(([step, label], i) => {
+      const d = at(step, i);
+      return `<i class="${d ? 'did' : i === next ? 'now' : ''}${fresh && i === last ? ' fresh' : ''}" title="${label}${d ? ', ' + hhmm(d.at) : ''}"></i>`;
+    }).join('')}</div>
+      <p class="track">${w ? `<b>${TRACK[last][1]}</b> ${hhmm(w.at)}` : ''}${next >= 0 ? `${w ? ' · ' : ''}дальше: <span class="now">${TRACK[next][1]}</span>` : ''}</p>`;
   }
 
   function work(r) {
@@ -421,7 +435,8 @@
       ${asks(r)}
       ${pair.some(Boolean) ? `<div class="pair">${pair.map((w, i) => `<figure>${w ? `<a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} работ"></a>` : '<span>нет фото</span>'}<figcaption>${i ? 'после' : 'до'}${w ? ', ' + hhmm(w.at) : ''}</figcaption></figure>`).join('')}</div>` : ''}
       ${votes ? `<p>Жители после приёмки: ${r.confirmed_yes} «вода есть», ${r.confirmed_no} «воды нет»</p>` : ''}
-      ${r.work.length ? `<details data-open="w${r.id}" ${r.state === 'review' ? 'open' : ''}><summary>Ход работ, ${r.work.length} ${plural(r.work.length, 'запись', 'записи', 'записей')}</summary><ol class="log">${r.work.map(entry).join('')}</ol></details>` : ''}
+      ${r.work.length ? `<details data-open="w${r.id}"><summary>Ход работ, ${r.work.length} ${plural(r.work.length, 'запись', 'записи', 'записей')}</summary><ol class="log">${r.work.map(entry).join('')}</ol>
+        ${['crew_sent', 'on_site'].includes(r.state) ? `<button type="button" class="link" data-id="${r.id}" data-a="fixed">${(KIND[r.kind] || [, , 'Закрыть'])[2]}, без отчёта бригады</button>` : ''}</details>` : ''}
     </div>`;
   }
 
@@ -478,7 +493,7 @@
     }
     if (r.state === 'open') return `<div class="acts"><button data-pick="${r.id}" ${ui.pick === String(r.id) ? 'disabled' : ''}>Отправить бригаду</button>
       <button class="quiet" data-id="${r.id}" data-a="fixed">${fixLabel}, без бригады</button></div>${picker(String(r.id))}`;
-    return `<div class="acts one"><button class="quiet" data-id="${r.id}" data-a="fixed">${fixLabel}, без отчёта бригады</button></div>`;
+    return '';
   }
 
   // what to start with: a crew waiting on the dispatcher, work to accept, then outages by dry homes, kind and waiting time
@@ -538,7 +553,7 @@
     const from = r.sources.filter(s => s !== 'resident').map(s => SOURCE[s]);
     return `<li data-k="${r.id}"><div class="what"><i style="background:${r.state === 'fixed' ? 'var(--water)' : r.state === 'review' ? 'var(--ink)' : color}"></i><span>${head}<b>${label}</b> · ${esc(where)}</span><small>${crewState(r)}</small></div>
       ${why}<p class="meta">${[`${r.reporters ? `${r.reporters} ${plural(r.reporters, 'житель', 'жителя', 'жителей')} с ` : 'с '}${hhmm(r.opened_at)}${from.length ? ', ' + from.join(', ') : ''}`,
-        r.subscribers && `в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')}`, r.state !== 'open' && homesText(r.households)].filter(Boolean).join(' · ')}</p>
+        r.state === 'open' && r.subscribers && `в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')}`, r.state !== 'open' && homesText(r.households)].filter(Boolean).join(' · ')}</p>
       ${nearObjects(r)}${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
   }
 
@@ -573,6 +588,13 @@
     openDetails.forEach(k => $('list').querySelector(`details[data-open="${k}"]`)?.setAttribute('open', ''));
   }
 
+  // a "done" line says what the last press did, then gets out of the way
+  const DONE_SHOWN_MS = 6000;
+  function said(key, text) {
+    done[key] = text;
+    setTimeout(() => { if (done[key] === text) { delete done[key]; lastDrawn = ''; load(); } }, DONE_SHOWN_MS);
+  }
+
   async function post(body) {
     const res = await fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin }, body: JSON.stringify(body) }).catch(() => null);
     if (res?.status === 401) { logout('PIN больше не подходит, введите новый'); return null; }
@@ -596,7 +618,7 @@
       const body = await post({ action: 'inspect_order', object: b.dataset.iorder, crew: b.dataset.crew });
       if (!body) return;
       ui.near = null;
-      done['o' + b.closest('li').dataset.k] = body.error || `${b.dataset.crew} получила в боте просьбу осмотреть объект ${b.dataset.iorder}`;
+      said('o' + b.closest('li').dataset.k, body.error || `${b.dataset.crew} получила в боте просьбу осмотреть объект ${b.dataset.iorder}`);
       lastDrawn = ''; return load();
     }
     if (b.dataset.junk) {
@@ -623,7 +645,7 @@
         if (body.error) error = body.error; else sent += body.sent;
       }
       if (!error) { ui.ans = null; delete ui.reply[key]; }
-      done[key] = error || (sent ? `Ответ ушёл ${sent} ${plural(sent, 'жителю', 'жителям', 'жителям')} в бот` : 'Никто из жалобщиков не подписан на бот, ответ некому доставить');
+      said(key, error || (sent ? `Ответ ушёл ${sent} ${plural(sent, 'жителю', 'жителям', 'жителям')} в бот` : 'Никто из жалобщиков не подписан на бот, ответ некому доставить'));
       return load();
     }
     if (b.dataset.reason) {
@@ -644,7 +666,7 @@
     }
     if (!error) { ui.pick = null; if (action === 'return') { ui.ret = null; delete ui.note[key]; } }
     const told = notified ? `, бот написал ${notified} ${plural(notified, 'жителю', 'жителям', 'жителям')}` : '';
-    done[key] = error || AFTER[action] + (b.dataset.crew ? ` ${b.dataset.crew}` : '') + told;
+    said(key, error || AFTER[action] + (b.dataset.crew ? ` ${b.dataset.crew}` : '') + told);
     loadCrews();
     load();
   });
@@ -1160,7 +1182,7 @@
 
   // a complaint near inspected objects: what the last inspection of each said, and a crew can be sent to look again
   function nearObjects(r) {
-    if (r.state === 'fixed' || r.lat == null || !insp.objects.length) return '';
+    if (r.state !== 'open' || r.lat == null || !insp.objects.length) return '';
     const near = insp.objects.map(o => ({ o, m: metresTo(r.lat, r.lng, o.lat, o.lng) })).filter(x => x.m <= NEAR_OBJECT_M).sort((a, b) => a.m - b.m).slice(0, 3);
     if (!near.length) return '';
     const ready = crews.filter(c => c.lead);
