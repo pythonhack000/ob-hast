@@ -464,6 +464,7 @@ export async function onCrewCallback(m: Member, lang: Lang, type: string, value:
     await must(db.from("incidents").update({ eta: eta.toISOString() }).eq("id", id));
     await entry(m, id, "eta", { note: eta.toISOString() });
     const sent = await notify(job.systems.id, diagnosed(job.systems.name, job.cause, eta, Boolean(job.eta)));
+    await log({ incident_id: id, step: "told", note: `причина и срок: ${sent}` });
     return say(m.chat_id, t.told(sent), keyboard(m, lang, job));
   }
 }
@@ -475,5 +476,6 @@ async function afterCause(m: Member, lang: Lang, job: Job) {
   if (job.zone_m === 0) return say(m.chat_id, t.noShut, keyboard(m, lang, job));
   if (!job.eta) return askEta(m, lang, job.id);
   const sent = await notify(job.systems.id, diagnosed(job.systems.name, job.cause!, new Date(job.eta), true));
+  await log({ incident_id: job.id, step: "told", note: `причина и срок: ${sent}` });
   return say(m.chat_id, t.told(sent), keyboard(m, lang, job));
 }

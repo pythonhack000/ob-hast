@@ -76,16 +76,17 @@ function message(action: Action, kind: string, place: string, at: Date) {
 async function announceFixed(id: number, systemId: number, text: (lang: Lang) => string) {
   const after = await must<{ photo: string }[]>(db.from("work_log").select("photo").eq("incident_id", id).eq("step", "after")
     .order("created_at", { ascending: false }).limit(1));
-  let sent = 0;
+  let sent = 0, failed = 0;
   for (const { chat_id, lang } of await subscribersOf(systemId)) {
     const ask = ASK_WATER[lang] ?? ASK_WATER.ru;
     const markup = { inline_keyboard: [[{ text: ask.yes, callback_data: `w:${id}:1` }, { text: ask.no, callback_data: `w:${id}:0` }]] };
     const caption = `${text(lang)}\n\n${ask.text}`;
-    const out = after.length
-      ? await tg("sendPhoto", { chat_id, photo: publicUrl(after[0].photo), caption, reply_markup: markup })
-      : await tg("sendMessage", { chat_id, text: caption, reply_markup: markup });
-    if (out.ok) sent++;
+    // a photo Telegram refuses must not cost the resident the news itself
+    const photo = after.length ? await tg("sendPhoto", { chat_id, photo: publicUrl(after[0].photo), caption, reply_markup: markup }) : { ok: false };
+    if (photo.ok || (await tg("sendMessage", { chat_id, text: caption, reply_markup: markup })).ok) sent++;
+    else failed++;
   }
+  await log({ incident_id: id, step: "told", note: `вода пошла: ${sent} из ${sent + failed}` });
   return sent;
 }
 

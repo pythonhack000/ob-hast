@@ -344,8 +344,8 @@
   const CAUSE = { pipe_burst: 'порыв трубы', joint_leak: 'течь на стыке или задвижке', blockage: 'засор', pump_stopped: 'встал насос',
     no_power: 'нет света на насосной', dig_damage: 'трубу повредили при раскопке', other: 'другая поломка' };
   const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', taken: 'принял наряд', arrived: 'отметились на месте', before: 'фото до работ', cause: 'причина',
-    eta: 'срок', photo: 'фото', hold: 'отложили работу', resumed: 'продолжили работу', shutoff: 'просят перекрыть узел', shut: 'узел перекрыт', note: 'пишет', voice: 'голосовое', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям' };
-  const ACTOR = { assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер', shut: 'Диспетчер' };
+    eta: 'срок', photo: 'фото', hold: 'отложили работу', resumed: 'продолжили работу', shutoff: 'просят перекрыть узел', shut: 'узел перекрыт', note: 'пишет', voice: 'голосовое', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям', told: 'написал жителям' };
+  const ACTOR = { told: 'Бот', assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер', shut: 'Диспетчер' };
   const SOURCE = { meter: 'по счётчику давления', operator: 'со звонка', crew: 'нашла бригада' };
   const ZONE = { 50: 'перекрыт один дом', 150: 'перекрыт квартал', 400: 'перекрыта улица' };
   const RETURN_REASONS = ['Нет фото после работ', 'Всё ещё течёт', 'Не то место'];
