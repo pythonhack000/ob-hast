@@ -579,7 +579,7 @@
       : 'Диспетчер видит заявку и отправит бригаду.');
     return { mode: 'info', live: true, done: fixed, reports: r.reporters, key: 'live-' + r.id, title, tag: fixed ? 'вода пошла' : title, zones: [r.code], district: r.district, color: fixed ? '#0A7F97' : color,
       when: fixed ? `закрыта в ${clock(r.fixed_at)}` : r.reporters ? `из бота · ${n}` : from[0] || '',
-      say, why, homes: r.households, crew: r.crew_id, evidence: r.evidence, kind: r.kind, work: r.work.filter(w => STEP[w.step] || ['arrived', 'cause', 'eta'].includes(w.step)),
+      say, why, homes: r.households, crew: r.crew_id, evidence: r.evidence, kind: r.kind, fixedAt: r.fixed_at, work: r.work.filter(w => STEP[w.step] || ['arrived', 'cause', 'eta'].includes(w.step)),
       acts: [['Открыть экран диспетчера', 'url', 'operator.html']] };
   }
 
@@ -597,7 +597,7 @@
       geometry: { type: 'Polygon', coordinates: zoneCircle(r.zone_lng, r.zone_lat, r.zone_m) } }))));
     // the exact spots residents sent with their photos
     map.getSource('spots')?.setData(fc(rows.flatMap(r => r.evidence.filter(e => e.lat != null).map(e => ({
-      type: 'Feature', properties: { color: (LIVE_KIND[r.kind] || [, '#6B7A7D'])[1], kind: r.kind, place: r.name, note: e.note || '', photo: e.photo || '', at: e.at },
+      type: 'Feature', properties: { color: liveIncident(r).color, kind: r.kind, place: r.name, note: e.note || '', photo: e.photo || '', at: e.at, fixed: r.fixed_at || '' },
       geometry: { type: 'Point', coordinates: [e.lng, e.lat] } })))));
     map.getSource('work-label')?.setData(fc(here.map(r => ({ type: 'Feature', properties: { label: `${id(r.crew_id)} · ${clock(r.arrived_at)}` },
       geometry: { type: 'Point', coordinates: [r.zone_lng, r.zone_lat + r.zone_m / 111000] } }))));
@@ -773,6 +773,8 @@
     // city and neighbourhood names sit above the pipes, district names on top of everything
     for (const l of map.getStyle().layers.filter(l => l['source-layer'] === 'place')) map.moveLayer(l.id);
     map.moveLayer('area-label');
+    // residents' spots stay visible and clickable above the district shading
+    map.moveLayer('spots');
     bindClicks();
     drawAreas();
     map.on('zoom', () => $('map').classList.toggle('far', map.getZoom() < 13));
@@ -1484,7 +1486,7 @@
       pop(id === 'plant' ? '<h4>Очистная станция самотечного водопровода</h4><dl><dt>источник</dt><dd>Варзобский канал</dd><dt>бассейн</dt><dd>133 088 м³, отстаивание</dd><dt>очистка</dt><dd>сульфат алюминия, гипохлорит натрия</dd></dl><p>Главный из четырёх водозаборов города. Всего они дают 557 тыс. м³ в сутки.</p>'
         : `<h4>Задвижка на ветке</h4><dl><dt>сейчас</dt><dd>${state === 'fixed' || T < CLOSED_AT ? 'открыта' : 'закрыта с 05:52'}</dd><dt>за ней</dt><dd>${DRY.length} ${plural(DRY.length, 'зона', 'зоны', 'зон')}, ${fmt(DRY_HOMES)} семей</dd></dl>`, e.lngLat); });
     // what one resident sent from this spot
-    showSpot = (s, at) => pop(`<h4>${(LIVE_KIND[s.kind] || ['Жалоба'])[0]}</h4><dl><dt>зона</dt><dd>${escHtml(s.place)}</dd><dt>прислал</dt><dd>житель, ${clock(s.at)}</dd></dl>${s.note
+    showSpot = (s, at) => pop(`<h4>${(LIVE_KIND[s.kind] || ['Жалоба'])[0]}</h4><dl><dt>зона</dt><dd>${escHtml(s.place)}</dd><dt>прислал</dt><dd>житель, ${clock(s.at)}</dd>${s.fixed ? `<dt>решено</dt><dd>в ${clock(s.fixed)}</dd>` : ''}</dl>${s.note
       ? `<p translate="no">${escHtml(s.note)}</p>` : '<p>Без комментария</p>'}${s.photo
       ? `<a href="${escHtml(s.photo)}" target="_blank" rel="noopener"><img class="said" src="${escHtml(s.photo)}" alt="Фото жителя"></a>` : ''}`, at);
     map.on('click', 'spots', e => { e.preventDefault(); showSpot(e.features[0].properties, e.lngLat); });
@@ -1495,7 +1497,7 @@
       const ev = incident.evidence.filter(x => x.photo || x.note || x.lat != null)[+b.dataset.spot];
       const at = ev.lat != null ? [ev.lng, ev.lat] : [byId[incident.zones[0]].lon, byId[incident.zones[0]].lat];
       map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 15.5) });
-      map.once('moveend', () => showSpot({ kind: incident.kind, place: incident.zones[0], note: ev.note, photo: ev.photo, at: ev.at }, at));
+      map.once('moveend', () => showSpot({ kind: incident.kind, place: incident.zones[0], note: ev.note, photo: ev.photo, at: ev.at, fixed: incident.fixedAt || '' }, at));
     });
     map.on('mouseenter', 'spots', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'spots', () => { map.getCanvas().style.cursor = ''; });
