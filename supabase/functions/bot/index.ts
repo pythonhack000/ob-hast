@@ -148,8 +148,8 @@ async function onMessage(msg: Record<string, any>) {
   const chat: number = msg.chat.id;
   const text: string = msg.text ?? "";
   const sub = await getSub(chat);
-  const link = text.match(/^\/start (lead|crew)_(\w+)$/);
-  if (link) return join(chat, link[1] as "lead" | "crew", link[2], msg.from, sub?.lang ?? "ru");
+  const link = text.match(/^\/start crew_(\w+)$/);
+  if (link) return join(chat, link[1], msg.from, sub?.lang ?? "ru");
   const member = await memberOf(chat);
   if (member && text === "/leave") return leave(member, sub?.lang ?? "ru");
   if (member) return onCrewMessage(member, sub?.lang ?? "ru", msg);
@@ -213,7 +213,7 @@ async function onCallback(cb: Record<string, any>) {
     await setDraft(chat, "comment", { ...sub.draft, kind: value as PhotoKind });
     return askComment(chat, lang);
   }
-  if (["c", "z", "e", "r", "i"].includes(type)) {
+  if (["c", "z", "e", "r", "n"].includes(type)) {
     const member = await memberOf(chat);
     if (member) return onCrewCallback(member, lang, type, value);
   }

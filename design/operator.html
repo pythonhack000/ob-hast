@@ -84,6 +84,8 @@
   .work p { margin-top: 4px; }
   .work b { font-weight: 600; color: var(--ink); }
   .work .far, .work b.far { color: var(--weak); }
+  .work .acts { margin-left: 0; }
+  .work img.ask { display: block; width: 100%; max-width: 280px; margin-top: 6px; border-radius: 6px; }
   .pair { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .pair figure { margin: 0; }
   .pair img, .pair span { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: #E3EEF0; color: var(--ink3); }
@@ -106,6 +108,11 @@
   ol.sent time { color: var(--ink3); }
   ol.sent .said { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
   ol.sent img.big { display: block; margin-top: 8px; width: 100%; max-height: 360px; object-fit: cover; border-radius: 4px; }
+  ol.sent .junk { margin-top: 8px; width: 100%; }
+  button.link { margin-top: 6px; padding: 4px 0; background: none; border: 0; color: var(--water); font: inherit; font-size: 14px; cursor: pointer; }
+  .what .no { display: inline-block; min-width: 1.4em; color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .why { margin: 4px 0 0 20px; font-size: 14px; color: var(--ink); }
+  .why b { font-weight: 600; }
   ol.sent audio { display: block; margin-top: 8px; width: 100%; height: 36px; }
   ol.sent .spot { position: relative; display: block; margin-top: 8px; height: 180px; overflow: hidden; border-radius: 4px; background: var(--line); }
   ol.sent .spot img { position: absolute; width: 256px; height: 256px; max-height: none; margin: 0; border-radius: 0; object-fit: fill; }
@@ -152,9 +159,9 @@
   </div>
   <div id="vCrews" hidden>
     <h1 id="cTitle">Загружаем бригады</h1>
-    <p class="note">Бригадир открывает свою ссылку в Telegram и потом сам добавляет рабочих. Наряд получает вся бригада, отметки ставит бригадир.</p>
+    <p class="note">У бригады одна ссылка. Кто откроет её первым, тот бригадир. Работает не один: пересылает ту же ссылку рабочим, они добавятся сами.</p>
     <ul id="cList"></ul>
-    <form class="pin" id="cNew"><input id="cName" placeholder="Бригада 6, Фирдавси" aria-label="Название бригады"><button>Создать</button></form>
+    <form class="pin" id="cNew"><button>Новая бригада</button></form>
     <p class="err" id="cErr" hidden></p>
     <h1>Счётчики давления</h1>
     <p class="note">Счётчик стоит в начале ветки. Давление ниже 60% нормы открывает заявки на все зоны ветки, ещё до первой жалобы. Живых показаний водоканала у нас нет, ссылки «демо» шлют то, что прислал бы счётчик.</p>
@@ -248,8 +255,8 @@
   const CAUSE = { pipe_burst: 'порыв трубы', joint_leak: 'течь на стыке или задвижке', blockage: 'засор', pump_stopped: 'встал насос',
     no_power: 'нет света на насосной', dig_damage: 'трубу повредили при раскопке', other: 'другая поломка' };
   const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', arrived: 'отметились на месте', before: 'фото до работ', cause: 'причина',
-    eta: 'срок', photo: 'фото', note: 'пишет', voice: 'голосовое', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям' };
-  const ACTOR = { assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер' };
+    eta: 'срок', photo: 'фото', hold: 'отложили работу', resumed: 'продолжили работу', shutoff: 'просят перекрыть узел', shut: 'узел перекрыт', note: 'пишет', voice: 'голосовое', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям' };
+  const ACTOR = { assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер', shut: 'Диспетчер' };
   const SOURCE = { meter: 'по счётчику давления', operator: 'со звонка', crew: 'нашла бригада' };
   const ZONE = { 50: 'перекрыт один дом', 150: 'перекрыт квартал', 400: 'перекрыта улица' };
   const RETURN_REASONS = ['Нет фото после работ', 'Всё ещё течёт', 'Не то место'];
@@ -258,7 +265,7 @@
     'Это не сеть водоканала: обратитесь в управляющую компанию вашего дома.'];
   const FAR_M = 500;
   // what is open on screen survives the 5-second refresh: a crew picker, a return note being typed
-  const ui = { pick: null, ret: null, note: {}, ans: null, reply: {} };
+  const ui = { pick: null, ret: null, note: {}, ans: null, reply: {}, more: {} };
   let crews = [], lastDrawn = '';
 
   function crewState(r) {
@@ -285,6 +292,17 @@
       ${w.voice ? `<audio controls preload="none" src="${esc(w.voice)}"></audio>` : ''}</div></li>`;
   }
 
+  // the lead's open requests: a hold until "resumed", a valve to shut until the dispatcher says it is shut
+  function asks(r) {
+    if (r.state !== 'on_site') return '';
+    const pending = (ask, answer) => { const w = r.work.filter(x => x.step === ask || x.step === answer).at(-1); return w?.step === ask ? w : null; };
+    const line = (w, title) => `<p><b class="far">${title}</b>, ${hhmm(w.at)}${w.note ? ': ' + esc(w.note) : ''}</p>
+      ${w.photo ? `<a href="${esc(w.photo)}" target="_blank"><img class="ask" src="${esc(w.photo)}" alt="${title}, ${hhmm(w.at)}"></a>` : ''}${w.voice ? `<audio controls preload="none" src="${esc(w.voice)}"></audio>` : ''}`;
+    const valve = pending('shutoff', 'shut'), hold = pending('hold', 'resumed');
+    return (valve ? line(valve, 'Бригада просит перекрыть узел') + `<div class="acts one"><button class="ok" data-id="${r.id}" data-a="shut">Узел перекрыт, сказать бригаде</button></div>` : '')
+      + (hold ? line(hold, 'Бригада отложила работу') : '');
+  }
+
   function work(r) {
     if (!r.crew_id && !r.work.length) return '';
     const facts = [r.cause && `<b>${CAUSE[r.cause]}</b>`, r.eta && `воду обещали к ${hhmm(r.eta)}`, r.zone_m && ZONE[r.zone_m],
@@ -295,6 +313,7 @@
     return `<div class="work">
       ${facts.length ? `<p>${facts.join(' · ')}</p>` : ''}
       ${r.state === 'on_site' && r.return_note ? `<p class="far">Вернули бригаде: ${esc(r.return_note)}</p>` : ''}
+      ${asks(r)}
       ${pair.some(Boolean) ? `<div class="pair">${pair.map((w, i) => `<figure>${w ? `<a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} работ"></a>` : '<span>нет фото</span>'}<figcaption>${i ? 'после' : 'до'}${w ? ', ' + hhmm(w.at) : ''}</figcaption></figure>`).join('')}</div>` : ''}
       ${votes ? `<p>Жители после приёмки: ${r.confirmed_yes} «вода есть», ${r.confirmed_no} «воды нет»</p>` : ''}
       ${r.work.length ? `<details data-open="w${r.id}" ${r.state === 'review' ? 'open' : ''}><summary>Ход работ, ${r.work.length} ${plural(r.work.length, 'запись', 'записи', 'записей')}</summary><ol class="log">${r.work.map(entry).join('')}</ol></details>` : ''}
@@ -313,19 +332,24 @@
   }
 
   // what residents sent with their reports and what the dispatcher noted from phone calls
+  // photos with a comment say the most, so they go first; five are shown, the rest open on a click
+  const EVIDENCE_SHOWN = 5;
+  const weightOf = e => (e.photo ? 2 : 0) + (e.note ? 1 : 0);
   function evidence(r) {
-    const items = r.evidence || [];
-    if (!items.length) return '';
+    const all = [...(r.evidence || [])].sort((a, b) => weightOf(b) - weightOf(a) || b.at.localeCompare(a.at));
+    if (!all.length) return '';
+    const items = ui.more[r.id] ? all : all.slice(0, EVIDENCE_SHOWN), rest = all.length - items.length;
     const spot = e => e.lat == null ? '' : `<a class="spot" href="https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=18/${e.lat}/${e.lng}" target="_blank" rel="noopener"
       aria-label="Точка жителя на карте">${tiles(e.lat, e.lng)}<i></i></a>`;
     // one line each; the full text, the photo and the spot open on a click
     return `<div class="work"><ol class="sent">${items.map((e, n) => `<li><details data-open="e${r.id}-${n}"><summary>
-        <time>${hhmm(e.at)}</time><span><b>${e.source === 'operator' ? 'Звонок' : 'Житель'}:</b> ${e.note ? esc(e.note) : e.voice ? 'голосовое' : 'без комментария'}</span>
+        <time>${hhmm(e.at)}</time><span><b>${e.source === 'operator' ? 'Звонок' : 'Житель'}${e.sent > 1 ? `, ${e.sent} раза` : ''}:</b> ${e.note ? esc(e.note) : e.voice ? 'голосовое' : 'без комментария'}</span>
         ${e.photo ? `<img src="${esc(e.photo)}" alt="" loading="lazy">` : ''}</summary>
       ${e.note ? `<p class="said">${esc(e.note)}</p>` : ''}
       ${e.voice ? `<audio controls preload="none" src="${esc(e.voice)}"></audio>` : ''}
       ${e.photo ? `<a href="${esc(e.photo)}" target="_blank"><img class="big" src="${esc(e.photo)}" alt="Фото жителя, ${hhmm(e.at)}" loading="lazy"></a>` : ''}
-      ${spot(e)}</details></li>`).join('')}</ol></div>`;
+      ${spot(e)}${e.source === 'resident' ? `<button type="button" class="quiet junk" data-junk="${e.id}">Не про воду, убрать</button>` : ''}</details></li>`).join('')}</ol>
+      ${rest ? `<button type="button" class="link" data-more="${r.id}">Ещё ${rest} ${plural(rest, 'жалоба', 'жалобы', 'жалоб')}</button>` : ''}</div>`;
   }
 
 
@@ -352,6 +376,45 @@
     return `<div class="acts one"><button class="quiet" data-id="${r.id}" data-a="fixed">${fixLabel}, без отчёта бригады</button></div>`;
   }
 
+  // what to start with: a crew waiting on the dispatcher, work to accept, then outages by dry homes, kind and waiting time
+  const SUPPLY = ['no_water', 'low_pressure'];
+  const WEIGHT = { no_water: 3, leak: 2.5, dirty_water: 2, low_pressure: 1, other: 1 };
+  const FIXED_TIER = 4;
+  const valveAsked = r => r.state === 'on_site' && r.work.filter(w => w.step === 'shutoff' || w.step === 'shut').at(-1)?.step === 'shutoff';
+  const homesText = n => `${n.toLocaleString('ru-RU')} ${plural(n, 'квартира', 'квартиры', 'квартир')}`;
+  function priority(items) {
+    if (items.some(r => r.state === 'fixed')) return { tier: FIXED_TIER, score: Date.parse(items[0].fixed_at) };
+    if (items.some(valveAsked)) return { tier: 0, score: 0, why: 'бригада на месте и ждёт, пока перекроют узел' };
+    if (items.some(r => r.state === 'review')) return { tier: 1, score: 0, why: 'бригада сдала работу, примите или верните' };
+    const homes = items.reduce((s, r) => s + r.households, 0);
+    const since = Math.min(...items.map(r => Date.parse(r.opened_at))), waited = Date.now() - since;
+    const score = homes * Math.max(...items.map(r => WEIGHT[r.kind] || 1)) * (1 + waited / 36e5);
+    if (items.some(r => r.state !== 'open')) return { tier: 3, score };
+    return { tier: 2, score, why: `${homesText(homes)} в зоне, ждут бригаду ${duration(waited) || 'меньше минуты'}` };
+  }
+
+  function groupCard(c, head, why) {
+    const items = c.items, key = c.key, kinds = new Set(items.map(r => r.kind));
+    const label = kinds.size > 1 ? 'Нет воды и слабый напор' : KIND[items[0].kind][0];
+    const color = KIND[kinds.has('no_water') ? 'no_water' : items[0].kind][1], fixLabel = KIND[items[0].kind][2];
+    const people = items.reduce((s, r) => s + r.reporters, 0);
+    const from = [...new Set(items.flatMap(r => r.sources))].map(s => SOURCE[s]).filter(Boolean);
+    return `<li data-k="${key}"><div class="what"><i style="background:${color}"></i><span>${head}<b>${label}</b> · ${items.length} ${plural(items.length, 'место', 'места', 'мест')} на одной ветке</span><small>ждут бригаду</small></div>
+      ${why}<p class="meta">${esc(items.map(r => r.name).join(', '))} · ${[people && `${people} ${plural(people, 'житель', 'жителя', 'жителей')}`, ...from].filter(Boolean).join(', ')}. Скорее всего причина одна, выше по трубе: одна бригада на ветку решит все места сразу.</p>
+      <div class="acts"><button data-pick="${key}" ${ui.pick === key ? 'disabled' : ''}>Бригада на ветку</button>
+        <button class="ok" data-ids="${key}" data-a="fixed">${fixLabel} везде</button></div>${picker(key)}${answer(key, people)}
+      ${done[key] ? `<p class="done">${done[key]}</p>` : ''}</li>`;
+  }
+
+  function singleCard(r, head, why) {
+    const [label, color, fixLabel] = KIND[r.kind] || [r.kind, 'var(--ink3)', 'Закрыть'];
+    const where = r.system_kind === 'village_system' ? `кишлак ${r.name}` : `${r.name}, ${r.district}`;
+    const from = r.sources.filter(s => s !== 'resident').map(s => SOURCE[s]);
+    return `<li data-k="${r.id}"><div class="what"><i style="background:${r.state === 'fixed' ? 'var(--water)' : r.state === 'review' ? 'var(--ink)' : color}"></i><span>${head}<b>${label}</b> · ${esc(where)}</span><small>${crewState(r)}</small></div>
+      ${why}<p class="meta">${r.reporters ? `${r.reporters} ${plural(r.reporters, 'житель', 'жителя', 'жителей')} с ${hhmm(r.opened_at)}` : `с ${hhmm(r.opened_at)}`}${from.length ? ', ' + from.join(', ') : ''} · в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')} · ${homesText(r.households)}</p>
+      ${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
+  }
+
   function draw(rows) {
     const sig = JSON.stringify([rows, ui, crews, done]);
     // redrawing would stop a voice message that is playing and reset open details
@@ -360,30 +423,23 @@
     lastDrawn = sig;
     const open = rows.filter(r => r.state !== 'fixed');
     const people = open.reduce((s, r) => s + r.reporters, 0), review = open.filter(r => r.state === 'review').length;
-    $('sub').textContent = open.length ? `${people} ${plural(people, 'житель написал', 'жителя написали', 'жителей написали')} в бот.${review ? ` ${review} ${plural(review, 'работа ждёт', 'работы ждут', 'работ ждут')} приёмки.` : ''} Новые сверху.`
+    $('sub').textContent = open.length ? `${people} ${plural(people, 'житель написал', 'жителя написали', 'жителей написали')} в бот.${review ? ` ${review} ${plural(review, 'работа ждёт', 'работы ждут', 'работ ждут')} приёмки.` : ''} Сверху то, с чего начать.`
       : 'Как только житель нажмёт в боте «Воды нет» или счётчик покажет падение давления, заявка появится здесь.';
-    // complaints of one kind from one branch, still waiting for a crew, become one card
+    // no water and weak pressure from one branch, still waiting for a crew, most likely share one cause upstream: one card
     const waiting = open.filter(r => r.system_kind === 'city_zone' && r.state === 'open');
-    const groups = Object.values(Object.groupBy(waiting, r => r.kind)).flatMap(same => groupByBranch(same, r => [r.code]).groups);
+    const groups = Object.values(Object.groupBy(waiting, r => SUPPLY.includes(r.kind) ? 'supply' : r.kind))
+      .flatMap(same => groupByBranch(same, r => [r.code]).groups);
     const grouped = new Set(groups.flatMap(g => g.items));
-    const cards = groups.length + open.filter(r => !grouped.has(r)).length;
-    $('title').textContent = cards ? `${cards} ${plural(cards, 'проблема', 'проблемы', 'проблем')} в работе` + (cards < open.length ? `, ${open.length} ${plural(open.length, 'место', 'места', 'мест')}` : '') : 'Открытых заявок нет';
-    $('list').innerHTML = groups.map(g => {
-      const [label, color, fixLabel] = KIND[g.items[0].kind] || [g.items[0].kind, 'var(--ink3)', 'Закрыть'];
-      const people = g.items.reduce((s, r) => s + r.reporters, 0), key = g.items.map(r => r.id).join(',');
-      const from = [...new Set(g.items.flatMap(r => r.sources))].map(s => SOURCE[s]).filter(Boolean);
-      return `<li data-k="${key}"><div class="what"><i style="background:${color}"></i><span><b>${label}</b> · ${g.items.length} ${plural(g.items.length, 'место', 'места', 'мест')} на одной ветке</span><small>ждут бригаду</small></div>
-        <p class="meta">${esc(g.items.map(r => r.name).join(', '))} · ${[people && `${people} ${plural(people, 'жалоба', 'жалобы', 'жалоб')}`, ...from].filter(Boolean).join(', ')}. Скорее всего причина одна, выше по трубе.</p>
-        <div class="acts"><button data-pick="${key}" ${ui.pick === key ? 'disabled' : ''}>Бригада на ветку</button>
-          <button class="ok" data-ids="${key}" data-a="fixed">${fixLabel} везде</button></div>${picker(key)}${answer(key, people)}
-        ${done[key] ? `<p class="done">${done[key]}</p>` : ''}</li>`;
-    }).join('') + rows.filter(r => !grouped.has(r)).map(r => {
-      const [label, color, fixLabel] = KIND[r.kind] || [r.kind, 'var(--ink3)', 'Закрыть'];
-      const where = r.system_kind === 'village_system' ? `кишлак ${r.name}` : `${r.name}, ${r.district}`;
-      const from = r.sources.filter(s => s !== 'resident').map(s => SOURCE[s]);
-      return `<li data-k="${r.id}"><div class="what"><i style="background:${r.state === 'fixed' ? 'var(--water)' : r.state === 'review' ? 'var(--ink)' : color}"></i><span><b>${label}</b> · ${esc(where)}</span><small>${crewState(r)}</small></div>
-        <p class="meta">${r.reporters ? `${r.reporters} ${plural(r.reporters, 'жалоба', 'жалобы', 'жалоб')} с ${hhmm(r.opened_at)}` : `с ${hhmm(r.opened_at)}`}${from.length ? ', ' + from.join(', ') : ''} · в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')} · ${r.households} квартир</p>
-        ${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
+    const cards = [...groups.map(g => ({ key: g.items.map(r => r.id).join(','), items: g.items, group: true })),
+      ...rows.filter(r => !grouped.has(r)).map(r => ({ key: String(r.id), items: [r], group: false }))]
+      .map(c => ({ ...c, ...priority(c.items) }))
+      .sort((a, b) => a.tier - b.tier || b.score - a.score);
+    const live = cards.filter(c => c.tier < FIXED_TIER).length;
+    $('title').textContent = live ? `${live} ${plural(live, 'проблема', 'проблемы', 'проблем')} в работе` + (live < open.length ? `, ${open.length} ${plural(open.length, 'место', 'места', 'мест')}` : '') : 'Открытых заявок нет';
+    $('list').innerHTML = cards.map((c, n) => {
+      const head = c.tier < FIXED_TIER ? `<span class="no">${n + 1}</span>` : '';
+      const why = c.why ? `<p class="why">${n === 0 ? '<b>Начать отсюда:</b> ' : ''}${c.why}</p>` : '';
+      return c.group ? groupCard(c, head, why) : singleCard(c.items[0], head, why);
     }).join('');
     openDetails.forEach(k => $('list').querySelector(`details[data-open="${k}"]`)?.setAttribute('open', ''));
   }
@@ -394,7 +450,7 @@
     return res ? await res.json().catch(() => ({ error: 'Сервер ответил непонятно' })) : { error: 'Нет связи с сервером, нажмите ещё раз' };
   }
 
-  const AFTER = { crew: 'Наряд ушёл бригаде в бот', accept: 'Принято. Жители получили фото «после» и вопрос, есть ли вода', return: 'Бригада получила, что поправить', fixed: 'Закрыто' };
+  const AFTER = { crew: 'Наряд ушёл бригаде в бот', accept: 'Принято. Жители получили фото «после» и вопрос, есть ли вода', return: 'Бригада получила, что поправить', fixed: 'Закрыто', shut: 'Бригада получила: узел перекрыт, можно работать' };
 
   $('list').addEventListener('input', e => {
     if (e.target.dataset.note) ui.note[e.target.dataset.note] = e.target.value;
@@ -404,6 +460,13 @@
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.pick) { ui.pick = b.dataset.pick; return load(); }
+    if (b.dataset.more) { ui.more[b.dataset.more] = true; return load(); }
+    if (b.dataset.junk) {
+      b.disabled = true;
+      const body = await post({ action: 'junk', report: +b.dataset.junk });
+      if (body?.error) { b.disabled = false; b.textContent = body.error; }
+      return load();
+    }
     if (b.dataset.ret) { ui.ret = +b.dataset.ret; return load(); }
     if (b.dataset.ans !== undefined) { ui.ans = b.dataset.ans || null; return load(); }
     if (b.dataset.answer) {
@@ -439,7 +502,7 @@
     for (const id of key.split(',').map(Number)) {
       const body = await post({ id, action, crew: b.dataset.crew, note: ui.note[id] });
       if (!body) return;
-      if (body.error) error = body.error; else notified += body.notified;
+      if (body.error) error = body.error; else notified += body.notified || 0;
     }
     if (!error) { ui.pick = null; if (action === 'return') { ui.ret = null; delete ui.note[key]; } }
     const told = notified ? `, бот написал ${notified} ${plural(notified, 'жителю', 'жителям', 'жителям')}` : '';
@@ -464,10 +527,12 @@
     $('cList').innerHTML = crews.map(c => {
       const job = c.jobs[0];
       const status = job ? `${{ crew_sent: 'едет', on_site: 'на месте', review: 'сдала работу' }[job.state]}: ${esc(job.place)}${c.jobs.length > 1 ? ` и ещё ${c.jobs.length - 1}` : ''}` : 'свободна';
-      return `<li><div class="what"><i style="background:${job ? 'var(--weak)' : 'var(--water)'}"></i><span><b>${esc(c.id)}</b> · ${esc(c.name)}</span><small>${status}</small></div>
-        <p class="meta">${c.lead ? `Бригадир: ${esc(c.lead)}<br>${c.workers.length ? `Рабочие: ${esc(c.workers.join(', '))}` : 'Рабочих нет: бригадир добавит их в боте, кнопка «Состав бригады»'}`
-          : 'Бригадира нет. Скопируйте ссылку и отправьте её бригадиру в Telegram'}</p>
-        <div class="acts one">${c.lead ? `<button class="quiet" data-relink="${esc(c.id)}">Сменить бригадира</button>` : `<button data-copy="${esc(c.link)}" data-c="${esc(c.id)}">Скопировать ссылку бригадира</button>`}</div>
+      const title = c.name ? `<b>${esc(c.id)}</b> · ${esc(c.name)}` : `<b>${esc(c.id)}</b>`;
+      return `<li><div class="what"><i style="background:${job ? 'var(--weak)' : 'var(--water)'}"></i><span>${title}</span><small>${status}</small></div>
+        <p class="meta">${c.lead ? `Бригадир: ${esc(c.lead)}${c.workers.length ? `<br>Рабочие: ${esc(c.workers.map(w => w.name).join(', '))}` : ', работает один'}`
+          : 'Никто ещё не открыл ссылку. Отправьте её бригадиру в Telegram'}</p>
+        <div class="acts one"><button class="${c.lead ? 'quiet' : ''}" data-copy="${esc(c.link)}" data-c="${esc(c.id)}">Скопировать ссылку бригады</button>
+          ${c.workers.map(w => `<button class="quiet" data-lead="${w.id}" data-c="${esc(c.id)}">Сделать бригадиром: ${esc(w.name)}</button>`).join('')}</div>
         ${links[c.id] ? `<p class="done">${esc(links[c.id])}</p>` : ''}</li>`;
     }).join('');
   }
@@ -477,24 +542,23 @@
     if (!b) return;
     if (b.dataset.copy) {
       await navigator.clipboard.writeText(b.dataset.copy).catch(() => {});
-      links[b.dataset.c] = `Скопировано, отправьте бригадиру: ${b.dataset.copy}`;
+      links[b.dataset.c] = `Скопировано: ${b.dataset.copy}`;
+      return drawCrews();
     }
-    if (b.dataset.relink) {
-      const body = await post({ action: 'crew_link', crew: b.dataset.relink });
+    if (b.dataset.lead) {
+      b.disabled = true;
+      const body = await post({ action: 'crew_lead', crew: b.dataset.c, member: +b.dataset.lead });
       if (!body) return;
-      links[b.dataset.relink] = body.error || `Старая ссылка больше не работает. Новому бригадиру отправьте эту, прежний останется рабочим: ${body.link}`;
+      links[b.dataset.c] = body.error || `Бригадир теперь ${body.lead}, бригада получила это в боте`;
       return loadCrews();
     }
-    drawCrews();
   });
 
   $('cNew').addEventListener('submit', async e => {
     e.preventDefault();
-    const name = $('cName').value.trim();
-    if (!name) return;
-    const body = await post({ action: 'crew_new', name });
+    const body = await post({ action: 'crew_new' });
     if (!body) return;
-    if (!body.error) { $('cName').value = ''; links[body.id] = `Создана ${body.id}. Ссылка бригадира: ${body.link}`; }
+    if (!body.error) links[body.id] = `Создана ${body.id}. Отправьте ссылку бригадиру: ${body.link}`;
     $('cErr').textContent = body.error || ''; $('cErr').hidden = !body.error;
     loadCrews();
   });

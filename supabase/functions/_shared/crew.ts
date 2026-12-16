@@ -1,6 +1,6 @@
 // The crew side of the bot. The lead takes the job: arrival by location, what broke and by when,
-// photos before and after, handing the work in. Workers add photos, voice and notes to the timeline.
-import { CAUSE, CAUSES, Cause, db, diagnosed, freshCode, hhmm, keepFile, Lang, log, must, notify, tg } from "./work.ts";
+// photos before and after, a hold or a valve to shut, handing the work in. Workers add photos, voice and notes to the timeline.
+import { CAUSE, CAUSES, Cause, db, diagnosed, hhmm, keepFile, Lang, log, must, notify, tg } from "./work.ts";
 
 const BOT = "ob_hast_bot";
 // marking arrival farther than this from the place on record is shown to the dispatcher
@@ -20,6 +20,9 @@ type Job = {
   systems: { id: number; name: string; district: string; lat: number; lng: number; households: number };
 };
 type L = "ru" | "tg";
+// what the lead can tell the dispatcher mid-job
+type Ask = "shutoff" | "hold";
+const ASKS: Ask[] = ["shutoff", "hold"];
 
 const KIND: Record<string, Record<L, string>> = {
   no_water: { ru: "Нет воды", tg: "Об нест" }, low_pressure: { ru: "Слабый напор", tg: "Фишор паст" },
@@ -28,12 +31,17 @@ const KIND: Record<string, Record<L, string>> = {
 
 const T = {
   ru: {
-    lead: (crew: string) => `Вы бригадир: ${crew}. Наряды от диспетчера приходят сюда. Отметку «на месте», причину, срок и «работа закончена» ставите вы. Рабочих добавьте через «Состав бригады».`,
+    lead: (crew: string, link: string) => `Вы бригадир: ${crew}. Наряды от диспетчера приходят сюда, отметки ставите вы.\n\nРаботаете с рабочими? Перешлите им эту же ссылку, они добавятся сами:\n${link}`,
     member: (crew: string) => `Вы в бригаде: ${crew}. Наряды приходят сюда. По ходу работ шлите фото, голосовые и текст, всё уходит диспетчеру.`,
     joinedLead: (who: string) => `${who} вступил в бригаду.`,
-    badCode: "Ссылка не подошла. Попросите новую у диспетчера или бригадира.",
+    badCode: "Ссылка не подошла. Попросите ссылку бригады у диспетчера.",
     free: "Нарядов нет. Новый придёт сюда, а если по дороге видите поломку, нажмите «Нашли поломку».",
     here: "Я на месте", found: "Нашли поломку", done: "Работа закончена", changeEta: "Сменить срок", changeCause: "Сменить причину", team: "Состав бригады",
+    need: "Сообщить диспетчеру", resume: "Продолжаем работу", askNeed: "Что сообщить диспетчеру?",
+    needs: { shutoff: "Нужно перекрыть узел", hold: "Откладываем работу" } as Record<Ask, string>,
+    askNeedNote: { shutoff: "Какой узел и где? Напишите или пришлите фото с подписью.", hold: "Почему откладываете и до когда? Напишите, пришлите фото или голосовое." } as Record<Ask, string>,
+    needSent: "Диспетчер получил. Как перекроют, придёт сюда.", held: "Работа отложена, диспетчер видит причину. Вернулись: «Продолжаем работу».",
+    resumed: "Продолжаем. Диспетчер это видит.",
     card: (no: number, what: string, where: string, homes: number, since: string, lead: boolean) =>
       `Наряд ${no}: ${what}\n${where}, ${homes} квартир\nЖалобы идут с ${since}.\n\n${lead ? "Когда приедете, нажмите «Я на месте», бот возьмёт геолокацию." : "Отметку «на месте» ставит бригадир."} Точка ниже, её можно открыть в навигаторе.`,
     arrived: (at: string, m: number) => `Отметили: на месте в ${at}, ${m} м от точки. Сфотографируйте место до начала работ и отправьте фото сюда.`,
@@ -59,17 +67,21 @@ const T = {
     foundQueued: "Заявку открыли, диспетчер её видит и пошлёт свободную бригаду. Ваш текущий наряд остаётся за вами.",
     outside: "Рядом с этой точкой нет наших зон. Отправьте точку ещё раз ближе к месту.",
     left: "Вы вышли из бригады. Теперь бот снова работает как для жителя.",
-    roster: (crew: string, people: string, link: string) => `${crew}\n\n${people}\n\nСсылка для рабочих, перешлите её в чат бригады:\n${link}`,
-    newInvite: "Новая ссылка для рабочих", inviteChanged: "Старая ссылка для рабочих больше не работает. Кто уже в бригаде, тот остаётся.",
+    roster: (crew: string, people: string, link: string) => `${crew}\n\n${people}\n\nСсылка бригады, перешлите её рабочим:\n${link}`,
     lead_: "бригадир", remove: (n: string) => `Убрать: ${n}`, removed: (n: string) => `${n} больше не в бригаде.`, kicked: "Бригадир убрал вас из бригады.",
   },
   tg: {
-    lead: (crew: string) => `Шумо сардори бригада: ${crew}. Супоришҳои диспетчер ба ин ҷо меоянд. Қайди «дар ҷой», сабаб, мӯҳлат ва «кор тамом шуд»-ро шумо мегузоред. Коргаронро тавассути «Ҳайати бригада» илова кунед.`,
+    lead: (crew: string, link: string) => `Шумо сардори бригада: ${crew}. Супоришҳои диспетчер ба ин ҷо меоянд, қайдҳоро шумо мегузоред.\n\nБо коргарон кор мекунед? Ҳамин пайвандро ба онҳо фиристед, худашон ҳамроҳ мешаванд:\n${link}`,
     member: (crew: string) => `Шумо дар бригада: ${crew}. Супоришҳо ба ин ҷо меоянд. Дар ҷараёни кор акс, овоз ва матн фиристед, ҳама ба диспетчер меравад.`,
     joinedLead: (who: string) => `${who} ба бригада ҳамроҳ шуд.`,
-    badCode: "Пайванд дуруст нест. Аз диспетчер ё сардори бригада пайванди нав пурсед.",
+    badCode: "Пайванд дуруст нест. Пайванди бригадаро аз диспетчер пурсед.",
     free: "Супориш нест. Супориши нав ба ин ҷо меояд. Агар дар роҳ вайрониро бинед, «Вайронӣ ёфтем»-ро пахш кунед.",
     here: "Ман дар ҷой", found: "Вайронӣ ёфтем", done: "Кор тамом шуд", changeEta: "Иваз кардани мӯҳлат", changeCause: "Иваз кардани сабаб", team: "Ҳайати бригада",
+    need: "Ба диспетчер хабар", resume: "Корро идома медиҳем", askNeed: "Ба диспетчер чӣ хабар диҳем?",
+    needs: { shutoff: "Гиреҳро бастан лозим", hold: "Корро мавқуф мегузорем" } as Record<Ask, string>,
+    askNeedNote: { shutoff: "Кадом гиреҳ ва дар куҷо? Нависед ё акс бо тавзеҳ фиристед.", hold: "Чаро мавқуф мегузоред ва то кай? Нависед, акс ё овоз фиристед." } as Record<Ask, string>,
+    needSent: "Диспетчер гирифт. Вақте ки бастанд, ба ин ҷо меояд.", held: "Кор мавқуф гузошта шуд, диспетчер сабабро мебинад. Баргаштед: «Корро идома медиҳем».",
+    resumed: "Идома медиҳем. Диспетчер мебинад.",
     card: (no: number, what: string, where: string, homes: number, since: string, lead: boolean) =>
       `Супориши ${no}: ${what}\n${where}, ${homes} хонадон\nШикоятҳо аз соати ${since}.\n\n${lead ? "Вақте ки расидед, «Ман дар ҷой»-ро пахш кунед, бот ҷойгиршавиро мегирад." : "Қайди «дар ҷой»-ро сардори бригада мегузорад."} Нуқта дар поён аст, онро дар навигатор кушодан мумкин.`,
     arrived: (at: string, m: number) => `Қайд шуд: соати ${at} дар ҷой, ${m} м аз нуқта. Ҷойро пеш аз кор сурат гиред ва аксро ба ин ҷо фиристед.`,
@@ -95,19 +107,20 @@ const T = {
     foundQueued: "Дархост кушода шуд, диспетчер онро мебинад ва бригадаи озодро мефиристад. Супориши ҳозираи шумо бо шумо мемонад.",
     outside: "Дар наздикии ин нуқта минтақаҳои мо нестанд. Нуқтаро наздиктар боз фиристед.",
     left: "Шумо аз бригада баромадед. Бот боз барои сокин кор мекунад.",
-    roster: (crew: string, people: string, link: string) => `${crew}\n\n${people}\n\nПайванд барои коргарон, онро ба чати бригада фиристед:\n${link}`,
-    newInvite: "Пайванди нав барои коргарон", inviteChanged: "Пайванди кӯҳна барои коргарон дигар кор намекунад. Касоне, ки аллакай дар бригадаанд, мемонанд.",
+    roster: (crew: string, people: string, link: string) => `${crew}\n\n${people}\n\nПайванди бригада, онро ба коргарон фиристед:\n${link}`,
     lead_: "сардор", remove: (n: string) => `Баровардан: ${n}`, removed: (n: string) => `${n} дигар дар бригада нест.`, kicked: "Сардори бригада шуморо аз бригада баровард.",
   },
 };
 
 const pick = (lang: Lang): L => (lang === "tg" ? "tg" : "ru");
-type Button = "here" | "found" | "done" | "changeEta" | "changeCause" | "team";
+type Button = "here" | "found" | "done" | "changeEta" | "changeCause" | "team" | "need" | "resume";
 const is = (text: string, key: Button) => T.ru[key] === text || T.tg[key] === text;
 const say = (chat: number, text: string, markup?: unknown) => tg("sendMessage", { chat_id: chat, text, reply_markup: markup });
 const inline = (rows: [string, string][][]) => ({ inline_keyboard: rows.map((r) => r.map(([text, callback_data]) => ({ text, callback_data }))) });
 const metres = (aLat: number, aLng: number, bLat: number, bLng: number) =>
   Math.round(Math.hypot((aLng - bLng) * 87000, (aLat - bLat) * 111000));
+const crewTitle = (id: string, name: string) => (name ? `${id}, ${name}` : id);
+const crewLink = (code: string) => `https://t.me/${BOT}?start=crew_${code}`;
 const nameOf = (from: Record<string, string> | undefined) => [from?.first_name, from?.last_name].filter(Boolean).join(" ") || "Рабочий";
 
 const MEMBER = "chat_id, crew_id, role, name, awaiting, crews(name, invite_code)";
@@ -117,15 +130,19 @@ const langOf = async (chat: number) =>
   (await must<{ lang: Lang } | null>(db.from("subscribers").select("lang").eq("chat_id", chat).maybeSingle()))?.lang ?? "ru";
 
 const JOB = "id, kind, state, opened_at, zone_m, cause, eta, crew_id, systems(id, name, district, lat, lng, households)";
+// on hold while the last hold or resume entry of the job is a hold
+const isHeld = async (jobId: number) => (await must<{ step: string }[]>(db.from("work_log").select("step").eq("incident_id", jobId)
+  .in("step", ["hold", "resumed"]).order("created_at", { ascending: false }).limit(1)))[0]?.step === "hold";
 const activeJob = (crewId: string) =>
   must<Job | null>(db.from("incidents").select(JOB).eq("crew_id", crewId).in("state", ["crew_sent", "on_site", "review"])
     .order("crew_sent_at").limit(1).maybeSingle());
 
-function keyboard(m: Member, lang: Lang, job: Job | null) {
+function keyboard(m: Member, lang: Lang, job: Job | null, held = false) {
   const t = T[pick(lang)];
   if (m.role !== "lead") return { keyboard: [[t.found]], resize_keyboard: true };
-  if (job?.state === "crew_sent") return { keyboard: [[{ text: t.here, request_location: true }], [t.found, t.team]], resize_keyboard: true };
-  if (job?.state === "on_site") return { keyboard: [[t.done], [t.changeEta, t.changeCause], [t.found, t.team]], resize_keyboard: true };
+  if (job?.state === "crew_sent") return { keyboard: [[{ text: t.here, request_location: true }], [t.found]], resize_keyboard: true };
+  if (job?.state === "on_site" && held) return { keyboard: [[t.resume], [t.need]], resize_keyboard: true };
+  if (job?.state === "on_site") return { keyboard: [[t.done], [t.changeEta, t.changeCause], [t.need]], resize_keyboard: true };
   return { keyboard: [[t.found, t.team]], resize_keyboard: true };
 }
 
@@ -138,7 +155,7 @@ async function showJob(m: Member, lang: Lang) {
       keyboard(m, lang, job));
     return tg("sendLocation", { chat_id: m.chat_id, latitude: s.lat, longitude: s.lng });
   }
-  return say(m.chat_id, job.state === "review" ? t.waitReview : t.working, keyboard(m, lang, job));
+  return say(m.chat_id, job.state === "review" ? t.waitReview : t.working, keyboard(m, lang, job, await isHeld(job.id)));
 }
 
 const crewMembers = (crewId: string) => must<Member[]>(db.from("crew_members").select(MEMBER).eq("crew_id", crewId).order("joined_at"));
@@ -154,24 +171,17 @@ export async function tellCrew(crewId: string, text: Record<L, string>) {
   return people.length > 0;
 }
 
-// t.me/<bot>?start=lead_<join_code> from the dispatcher, or ?start=crew_<invite_code> from the lead
-export async function join(chat: number, kind: "lead" | "crew", code: string, from: Record<string, string>, lang: Lang) {
+// t.me/<bot>?start=crew_<invite_code>: whoever opens the crew link first leads the crew, everyone after joins as a worker
+export async function join(chat: number, code: string, from: Record<string, string>, lang: Lang) {
   const t = T[pick(lang)];
-  const crew = await must<{ id: string; name: string } | null>(
-    db.from("crews").select("id, name").eq(kind === "lead" ? "join_code" : "invite_code", code).maybeSingle());
+  const crew = await must<{ id: string; name: string; invite_code: string } | null>(
+    db.from("crews").select("id, name, invite_code").eq("invite_code", code).maybeSingle());
   if (!crew) return say(chat, t.badCode);
-  const name = nameOf(from);
-  // a lead link works once: a forwarded or photographed link cannot make someone else the lead later
-  if (kind === "lead") {
-    await must(db.from("crews").update({ join_code: freshCode() }).eq("id", crew.id));
-    await must(db.from("crew_members").update({ role: "member" }).eq("crew_id", crew.id).eq("role", "lead").neq("chat_id", chat));
-  }
-  await must(db.from("crew_members").upsert({ chat_id: chat, crew_id: crew.id, role: kind === "lead" ? "lead" : "member", name, awaiting: null }));
-  await say(chat, kind === "lead" ? t.lead(`${crew.id}, ${crew.name}`) : t.member(`${crew.id}, ${crew.name}`));
-  if (kind === "crew") {
-    const lead = (await crewMembers(crew.id)).find((m) => m.role === "lead" && m.chat_id !== chat);
-    if (lead) await say(lead.chat_id, T[pick(await langOf(lead.chat_id))].joinedLead(name));
-  }
+  const name = nameOf(from), title = crewTitle(crew.id, crew.name);
+  const lead = (await crewMembers(crew.id)).find((m) => m.role === "lead" && m.chat_id !== chat);
+  await must(db.from("crew_members").upsert({ chat_id: chat, crew_id: crew.id, role: lead ? "member" : "lead", name, awaiting: null }));
+  await say(chat, lead ? t.member(title) : t.lead(title, crewLink(crew.invite_code)));
+  if (lead) await say(lead.chat_id, T[pick(await langOf(lead.chat_id))].joinedLead(name));
   return showJob((await memberOf(chat))!, lang);
 }
 
@@ -184,8 +194,8 @@ async function roster(m: Member, lang: Lang) {
   const t = T[pick(lang)], people = await crewMembers(m.crew_id);
   const list = people.map((p) => `${p.name}${p.role === "lead" ? `, ${t.lead_}` : ""}`).join("\n");
   const others = people.filter((p) => p.role !== "lead");
-  return say(m.chat_id, t.roster(`${m.crew_id}, ${m.crews.name}`, list, `https://t.me/${BOT}?start=crew_${m.crews.invite_code}`),
-    inline([...others.map((p) => [[t.remove(p.name), `r:${p.chat_id}`]] as [string, string][]), [[t.newInvite, "i:new"]]]));
+  return say(m.chat_id, t.roster(crewTitle(m.crew_id, m.crews.name), list, crewLink(m.crews.invite_code)),
+    others.length ? inline(others.map((p) => [[t.remove(p.name), `r:${p.chat_id}`]] as [string, string][])) : undefined);
 }
 
 const askCause = (m: Member, lang: Lang, id: number) =>
@@ -249,6 +259,18 @@ async function found(m: Member, lang: Lang, place: string, fileId: string) {
   return askCause(m, lang, result.incident);
 }
 
+// the lead's message after "hold" or "shut off a valve": a photo with a caption, a voice message or text
+async function sendAsk(m: Member, lang: Lang, job: Job, ask: Ask, msg: Record<string, any>) {
+  const t = T[pick(lang)], photoId: string | undefined = msg.photo?.at(-1)?.file_id;
+  const photo = photoId ? await keepFile(photoId, job.id, "jpg", "image/jpeg") : undefined;
+  const voice = msg.voice ? await keepFile(msg.voice.file_id, job.id, "ogg", "audio/ogg") : undefined;
+  const note = (msg.caption ?? msg.text ?? "").slice(0, 1000) || undefined;
+  if (!photo && !voice && !note) return say(m.chat_id, t.askNeedNote[ask]);
+  await entry(m, job.id, ask, { photo, voice, note });
+  await setAwaiting(m, null);
+  return say(m.chat_id, ask === "hold" ? t.held : t.needSent, keyboard(m, lang, job, ask === "hold" || await isHeld(job.id)));
+}
+
 // photos, voice and text from anyone in the crew go to the timeline of the job in progress
 async function addToTimeline(m: Member, lang: Lang, job: Job, msg: Record<string, any>) {
   const t = T[pick(lang)];
@@ -297,25 +319,26 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
   const job = await activeJob(m.crew_id);
   if (!job) return showJob(m, lang);
   if (job.state === "review") return say(m.chat_id, t.waitReview, keyboard(m, lang, job));
-  const leadAction = msg.location || is(text, "done") || is(text, "changeEta") || is(text, "changeCause");
+  const leadAction = msg.location || ["done", "changeEta", "changeCause", "need", "resume"].some((k) => is(text, k as Button));
   if (leadAction && m.role !== "lead") return say(m.chat_id, t.leadOnly);
   if (msg.location) return job.state === "crew_sent" ? arrive(m, lang, job, msg.location.latitude, msg.location.longitude) : say(m.chat_id, t.already);
   if (job.state !== "on_site") return m.role === "lead" ? showJob(m, lang) : say(m.chat_id, t.notStarted);
+  if (is(text, "need")) return say(m.chat_id, t.askNeed, inline(ASKS.map((a) => [[t.needs[a], `n:${job.id}:${a}`]] as [string, string][])));
+  if (awaiting.startsWith("ask:")) return sendAsk(m, lang, job, awaiting.slice(4) as Ask, msg);
+  if (is(text, "resume")) {
+    await entry(m, job.id, "resumed");
+    return say(m.chat_id, t.resumed, keyboard(m, lang, job));
+  }
   if (is(text, "done")) { await setAwaiting(m, "after"); return say(m.chat_id, t.askAfter); }
   if (is(text, "changeEta")) return askEta(m, lang, job.id);
   if (is(text, "changeCause")) return askCause(m, lang, job.id);
   return addToTimeline(m, lang, job, msg);
 }
 
-// c: cause, z: what was shut off, e: when the water comes back (each carries the incident id); r: remove a worker
+// c: cause, z: what was shut off, e: when the water comes back, n: a word to the dispatcher (each carries the incident id); r: remove a worker
 export async function onCrewCallback(m: Member, lang: Lang, type: string, value: string) {
   const t = T[pick(lang)];
   if (m.role !== "lead") return say(m.chat_id, t.leadOnly);
-  if (type === "i") {
-    await must(db.from("crews").update({ invite_code: freshCode() }).eq("id", m.crew_id));
-    await say(m.chat_id, t.inviteChanged);
-    return roster((await memberOf(m.chat_id))!, lang);
-  }
   if (type === "r") {
     const gone = await must<{ chat_id: number; name: string }[]>(db.from("crew_members").delete()
       .eq("chat_id", Number(value)).eq("crew_id", m.crew_id).eq("role", "member").select("chat_id, name"));
@@ -329,6 +352,10 @@ export async function onCrewCallback(m: Member, lang: Lang, type: string, value:
   const job = await must<Job | null>(db.from("incidents").select(JOB).eq("id", id).maybeSingle());
   if (!job || job.crew_id !== m.crew_id || job.state !== "on_site") return showJob(m, lang);
 
+  if (type === "n" && (ASKS as string[]).includes(choice)) {
+    await setAwaiting(m, `ask:${choice}`);
+    return say(m.chat_id, t.askNeedNote[choice as Ask]);
+  }
   if (type === "c" && (CAUSES as readonly string[]).includes(choice)) {
     await must(db.from("incidents").update({ cause: choice }).eq("id", id));
     await entry(m, id, "cause", { note: CAUSE.ru[choice as Cause] });

@@ -555,7 +555,8 @@
     no_power: 'нет света на насосной', dig_damage: 'трубу повредили при раскопке', other: 'другая поломка' };
   // the public timeline: what the crew did and when, with photos; notes and voice stay on the dispatcher screen
   const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', before: 'фото до работ', photo: 'фото с места', note: 'заметка диспетчеру',
-    voice: 'голосовое диспетчеру', after: 'фото после работ', accepted: 'диспетчер принял работу', returned: 'диспетчер вернул работу', reopened: 'жители: воды нет, наряд снова открыт', replied: 'диспетчер ответил жителям в боте' };
+    voice: 'голосовое диспетчеру', after: 'фото после работ', accepted: 'диспетчер принял работу', returned: 'диспетчер вернул работу', reopened: 'жители: воды нет, наряд снова открыт', replied: 'диспетчер ответил жителям в боте',
+    hold: 'бригада отложила работу', resumed: 'бригада продолжила работу', shutoff: 'бригада попросила перекрыть узел', shut: 'узел перекрыт' };
   const SOURCE = { meter: 'по счётчику давления', operator: 'со звонка', crew: 'нашла бригада' };
   const ZONE_M = { 50: 'Перекрыт один дом вокруг места работ.', 150: 'Перекрыт квартал вокруг места работ.', 400: 'Перекрыта улица вокруг места работ.' };
   const sameDay = iso => new Date(iso).toDateString() === new Date().toDateString();

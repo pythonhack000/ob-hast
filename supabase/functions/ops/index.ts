@@ -1,11 +1,12 @@
 // Live incidents for the map (public, aggregates only) and the dispatcher's actions (PIN):
 // send a crew, accept or return its work, close, announce, file a call, take a meter reading.
-import { ASK_WATER, db, freshCode, log, must, notify, publicUrl, subscribersOf, tg } from "../_shared/work.ts";
+import { ASK_WATER, db, log, must, notify, publicUrl, subscribersOf, tg } from "../_shared/work.ts";
 import { tellCrew } from "../_shared/crew.ts";
 
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const PIN = Deno.env.get("OPERATOR_PIN")!;
 const BOT = "ob_hast_bot";
+const crewLink = (code: string) => `https://t.me/${BOT}?start=crew_${code}`;
 // a branch meter below this share of its normal pressure opens incidents on the zones it feeds
 const LOW_SHARE = 0.6;
 const DRY_SHARE = 0.15;
@@ -150,22 +151,48 @@ async function reading(body: Record<string, unknown>) {
   return json({ meter: id, bar, kind, opened: places.length });
 }
 
-// a new crew gets the next number; its lead link goes to the person who will lead it
-async function newCrew(body: Record<string, unknown>) {
-  const name = String(body.name ?? "").trim().slice(0, 80);
-  if (!name) return json({ error: "Назовите бригаду, например: Бригада 5, Сино" }, 400);
+// a new crew gets the next number and one link: the first to open it leads, the rest join as workers
+async function newCrew() {
   const ids = await must<{ id: string }[]>(db.from("crews").select("id"));
   const next = Math.max(0, ...ids.map((c) => Number(c.id.replace(/\D/g, "")) || 0)) + 1;
-  const crew = await must<{ id: string; join_code: string }>(db.from("crews").insert({ id: `Б-${next}`, name }).select("id, join_code").single());
-  return json({ id: crew.id, link: `https://t.me/${BOT}?start=lead_${crew.join_code}` });
+  const crew = await must<{ id: string; invite_code: string }>(db.from("crews").insert({ id: `Б-${next}`, name: "" }).select("id, invite_code").single());
+  return json({ id: crew.id, link: crewLink(crew.invite_code) });
 }
 
-// the lead changed or the link leaked: the old link stops working, the old lead stays as a worker
-async function newLeadLink(crewId: string) {
-  const code = freshCode();
-  const crew = await must<{ id: string } | null>(db.from("crews").update({ join_code: code }).eq("id", crewId).select("id").maybeSingle());
-  if (!crew) return json({ error: "Нет такой бригады" }, 404);
-  return json({ id: crewId, link: `https://t.me/${BOT}?start=lead_${code}` });
+// the dispatcher hands the lead role to a worker; the old lead stays as a worker
+async function makeLead(crewId: string, chatId: number) {
+  const who = await must<{ name: string } | null>(db.from("crew_members").select("name").eq("crew_id", crewId).eq("chat_id", chatId).maybeSingle());
+  if (!who) return json({ error: "Этого человека уже нет в бригаде" }, 404);
+  await must(db.from("crew_members").update({ role: "member" }).eq("crew_id", crewId).eq("role", "lead"));
+  await must(db.from("crew_members").update({ role: "lead" }).eq("chat_id", chatId));
+  await tellCrew(crewId, { ru: `Диспетчер назначил бригадира: ${who.name}.`, tg: `Диспетчер сардори бригадаро таъин кард: ${who.name}.` });
+  return json({ id: crewId, lead: who.name });
+}
+
+// the lead asked for a valve to be shut; the dispatcher says it is done and the crew can go on
+async function shut(id: number) {
+  const inc = await must<{ crew_id: string | null; systems: { name: string } } | null>(
+    db.from("incidents").select("crew_id, systems(name)").eq("id", id).eq("state", "on_site").maybeSingle());
+  if (!inc?.crew_id) return json({ error: "Бригада уже не на месте, обновите список" }, 409);
+  await log({ incident_id: id, crew_id: inc.crew_id, step: "shut" });
+  await tellCrew(inc.crew_id, { ru: `Диспетчер: узел перекрыли, в ${inc.systems.name} можно работать.`, tg: `Диспетчер: гиреҳ баста шуд, дар ${inc.systems.name} кор кардан мумкин.` });
+  return json({ id });
+}
+
+// one resident sending twenty photos is still one resident: keep their latest report and how many they sent
+function onePerPerson(items: Record<string, any>[]) {
+  const last = new Map<string, Record<string, any>>();
+  for (const e of items) {
+    const key = e.source === "resident" ? e.who : `call:${e.id}`;
+    last.set(key, { ...e, sent: (last.get(key)?.sent ?? 0) + 1 });
+  }
+  return [...last.values()];
+}
+
+// the dispatcher says a report is not about water; it drops out of the count, the card and the map
+async function junk(reportId: number) {
+  const gone = await must<{ id: number }[]>(db.from("reports").update({ junk: true }).eq("id", reportId).select("id"));
+  return gone.length ? json({ report: reportId }) : json({ error: "Такой жалобы нет" }, 404);
 }
 
 // a resident phoned instead of using the bot; the dispatcher files it by hand
@@ -335,14 +362,14 @@ Deno.serve(async (req) => {
     }
     if (req.method === "GET" && url.searchParams.has("crews")) {
       if (!operator) return await deny();
-      const crews = await must<{ id: string; name: string; join_code: string; crew_members: { name: string; role: string }[] }[]>(
-        db.from("crews").select("id, name, join_code, crew_members(name, role)").order("id"));
+      const crews = await must<{ id: string; name: string; invite_code: string; crew_members: { chat_id: number; name: string; role: string }[] }[]>(
+        db.from("crews").select("id, name, invite_code, crew_members(chat_id, name, role)").order("id"));
       const busy = await must<{ crew_id: string; state: string; crew_sent_at: string; systems: { name: string } }[]>(db.from("incidents")
         .select("crew_id, state, crew_sent_at, systems(name)").in("state", ["crew_sent", "on_site", "review"]).not("crew_id", "is", null).order("crew_sent_at"));
       return json(crews.map((c) => ({
         id: c.id, name: c.name, lead: c.crew_members.find((m) => m.role === "lead")?.name ?? null,
-        workers: c.crew_members.filter((m) => m.role !== "lead").map((m) => m.name),
-        link: `https://t.me/${BOT}?start=lead_${c.join_code}`,
+        workers: c.crew_members.filter((m) => m.role !== "lead").map((m) => ({ id: m.chat_id, name: m.name })),
+        link: crewLink(c.invite_code),
         jobs: busy.filter((j) => j.crew_id === c.id).map((j) => ({ state: j.state, since: j.crew_sent_at, place: j.systems.name })),
       })));
     }
@@ -352,9 +379,9 @@ Deno.serve(async (req) => {
       return json(rows.map(({ system_id: _, subscribers, work, evidence, ...r }) => ({
         ...r, subscribers,
         // residents' photos, spots and comments are public; phone-call notes and voice stay with the dispatcher
-        evidence: (evidence as Record<string, any>[]).filter((e) => operator || e.source === "resident").map((e) => ({
-          source: e.source, at: e.at, lat: e.lat, lng: e.lng, note: e.note, photo: e.photo && publicUrl(e.photo),
-          ...(operator && { voice: e.voice && publicUrl(e.voice) }),
+        evidence: onePerPerson((evidence as Record<string, any>[]).filter((e) => operator || e.source === "resident")).map((e) => ({
+          source: e.source, at: e.at, lat: e.lat, lng: e.lng, note: e.note, photo: e.photo && publicUrl(e.photo), sent: e.sent,
+          ...(operator && { id: e.id, voice: e.voice && publicUrl(e.voice) }),
         })),
         work: (work as Record<string, string | null>[]).map((w) => ({
           step: w.step, crew: w.crew, at: w.at, photo: w.photo && publicUrl(w.photo),
@@ -367,8 +394,10 @@ Deno.serve(async (req) => {
     if (body?.action === "announce") return await announce(body);
     if (body?.action === "close" && Number.isInteger(body.id)) return await close(body.id);
     if (body?.action === "reading") return await reading(body);
-    if (body?.action === "crew_new") return await newCrew(body);
-    if (body?.action === "crew_link") return await newLeadLink(String(body.crew ?? ""));
+    if (body?.action === "crew_new") return await newCrew();
+    if (body?.action === "crew_lead" && Number.isInteger(body.member)) return await makeLead(String(body.crew ?? ""), body.member);
+    if (body?.action === "shut" && Number.isInteger(body.id)) return await shut(body.id);
+    if (body?.action === "junk" && Number.isInteger(body.report)) return await junk(body.report);
     if (body?.action === "call") return await call(body);
     if (body?.action === "reply") return await reply(body);
     const id = Number(body?.id), action = body?.action as Action;
