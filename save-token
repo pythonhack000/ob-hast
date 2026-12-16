@@ -1,0 +1,7 @@
+#!/bin/sh
+# Saves the Supabase access token from the clipboard without printing it.
+t=$(pbpaste | tr -d '[:space:]')
+case "$t" in
+  sbp_*) printf '%s' "$t" > "$(dirname "$0")/.sb-token" && chmod 600 "$(dirname "$0")/.sb-token" && echo "token saved" ;;
+  *) echo "clipboard does not hold a Supabase token (sbp_...), copy it again" ; exit 1 ;;
+esac

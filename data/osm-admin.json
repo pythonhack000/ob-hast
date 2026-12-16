@@ -1,0 +1,544 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-15T16:33:51Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "relation",
+  "id": 3281939,
+  "center": {
+    "lat": 38.8308651,
+    "lon": 68.7898435
+  },
+  "tags": {
+    "addr:district": "Ноҳияи Варзоб",
+    "addr:postcode": "735103",
+    "admin_level": "6",
+    "boundary": "administrative",
+    "name": "Ноҳияи Варзоб",
+    "name:en": "Varzob District",
+    "name:fa": "ناحیۀ ورزاب",
+    "name:ru": "Варзобский район",
+    "name:tg": "Ноҳияи Варзоб",
+    "population": "65300",
+    "ref": "18",
+    "type": "boundary",
+    "wikidata": "Q2669430",
+    "wikipedia": "en:Varzob District"
+  }
+},
+{
+  "type": "relation",
+  "id": 3281973,
+  "center": {
+    "lat": 38.2574703,
+    "lon": 68.6473380
+  },
+  "tags": {
+    "addr:postcode": "735100",
+    "admin_level": "6",
+    "boundary": "administrative",
+    "name": "Ноҳияи Рӯдакӣ",
+    "name:en": "Rudaki District",
+    "name:fa": "ناحیهٔ رودکی",
+    "name:ja": "ルダキ地区",
+    "name:ru": "Район Рудаки",
+    "name:tg": "Ноҳияи Рӯдакӣ",
+    "population": "472219",
+    "population:date": "2017",
+    "ref": "22",
+    "type": "boundary",
+    "wikidata": "Q2669438",
+    "wikipedia": "en:Rudaki District"
+  }
+},
+{
+  "type": "relation",
+  "id": 7487231,
+  "center": {
+    "lat": 38.5539966,
+    "lon": 68.7446862
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "32-й микрорайон",
+    "place": "suburb",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 7487232,
+  "center": {
+    "lat": 38.5726169,
+    "lon": 68.7515432
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "88-й микрорайон",
+    "place": "suburb",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 7487233,
+  "center": {
+    "lat": 38.5723601,
+    "lon": 68.7452655
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "84-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 7487234,
+  "center": {
+    "lat": 38.5718044,
+    "lon": 68.7376424
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "103-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 10967187,
+  "center": {
+    "lat": 38.5629601,
+    "lon": 68.7600937
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "12-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11014180,
+  "center": {
+    "lat": 38.5634821,
+    "lon": 68.7446511
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "15-й микрорайон",
+    "name:ru": "15 микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11014181,
+  "center": {
+    "lat": 38.5665774,
+    "lon": 68.7515296
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "13-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11014182,
+  "center": {
+    "lat": 38.5666057,
+    "lon": 68.7598143
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "11-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11015191,
+  "center": {
+    "lat": 38.5789388,
+    "lon": 68.7297056
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "102-юм микрорайон",
+    "name:ru": "102-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11015192,
+  "center": {
+    "lat": 38.5806269,
+    "lon": 68.7450908
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "82-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11015193,
+  "center": {
+    "lat": 38.5802098,
+    "lon": 68.7375663
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "101-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017029,
+  "center": {
+    "lat": 38.5898467,
+    "lon": 68.7527620
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "91-й микрорайон",
+    "name:en": "91th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017030,
+  "center": {
+    "lat": 38.5872169,
+    "lon": 68.7452651
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "92-й микрорайон",
+    "name:en": "92th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017031,
+  "center": {
+    "lat": 38.5887363,
+    "lon": 68.7376211
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "112-й микрорайон",
+    "name:en": "112th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017087,
+  "center": {
+    "lat": 38.5707996,
+    "lon": 68.7284245
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "104-й микрорайон",
+    "name:en": "104th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017136,
+  "center": {
+    "lat": 38.5612668,
+    "lon": 68.7516199
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "14-й микрорайон",
+    "name:en": "14th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017186,
+  "center": {
+    "lat": 38.5495662,
+    "lon": 68.7446567
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "33-й микрорайон",
+    "name:ru": "33-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017187,
+  "center": {
+    "lat": 38.5501195,
+    "lon": 68.7518949
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "34-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017188,
+  "center": {
+    "lat": 38.5561559,
+    "lon": 68.7530790
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "31-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017272,
+  "center": {
+    "lat": 38.5610755,
+    "lon": 68.7638964
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "10-й микрорайон",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017287,
+  "center": {
+    "lat": 38.5371918,
+    "lon": 68.7517599
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "52-й микрорайон",
+    "name:en": "52th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017356,
+  "center": {
+    "lat": 38.5214564,
+    "lon": 68.7662468
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "61-й микрорайон",
+    "name:en": "61th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017357,
+  "center": {
+    "lat": 38.5289697,
+    "lon": 68.7662497
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "46-й микрорайон",
+    "name:en": "46th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017509,
+  "center": {
+    "lat": 38.5148305,
+    "lon": 68.7662213
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "63-й микрорайон",
+    "name:en": "63th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017736,
+  "center": {
+    "lat": 38.5148390,
+    "lon": 68.7574230
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "64-й микрорайон",
+    "name:en": "64th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017737,
+  "center": {
+    "lat": 38.5156717,
+    "lon": 68.7483316
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "65-й микрорайон",
+    "name:en": "65th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11017738,
+  "center": {
+    "lat": 38.5223603,
+    "lon": 68.7538779
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "62-й микрорайон",
+    "name:en": "62th microdistrict",
+    "type": "boundary"
+  }
+},
+{
+  "type": "relation",
+  "id": 11018179,
+  "center": {
+    "lat": 38.5130173,
+    "lon": 68.7475208
+  },
+  "tags": {
+    "admin_level": "7",
+    "boundary": "administrative",
+    "name": "Ноҳияи Фирдавсӣ",
+    "name:ar": "مقاطعة فردوسي",
+    "name:en": "Ferdowsi District",
+    "name:fa": "ناحیه‌ی فردوسی",
+    "name:ru": "район Фирдавси",
+    "old_name": "Центральный",
+    "type": "boundary",
+    "wikipedia": "ru:Душанбе"
+  }
+},
+{
+  "type": "relation",
+  "id": 11018180,
+  "center": {
+    "lat": 38.5416209,
+    "lon": 68.8278689
+  },
+  "tags": {
+    "admin_level": "7",
+    "boundary": "administrative",
+    "name": "Ноҳияи Шоҳмансур",
+    "name:ar": "مقاطعة شاه منصور",
+    "name:en": "Shah Mansur District",
+    "name:fa": "ناحیه‌ی شاه‌منصور",
+    "name:ja": "ショフマンスール地区",
+    "name:ru": "Шохмансур",
+    "name:tg": "Ноҳияи Шоҳмансур",
+    "old_name": "Железнодорожный",
+    "type": "boundary",
+    "wikipedia": "ru:Душанбе"
+  }
+},
+{
+  "type": "relation",
+  "id": 11018181,
+  "center": {
+    "lat": 38.6341969,
+    "lon": 68.7967479
+  },
+  "tags": {
+    "admin_level": "7",
+    "boundary": "administrative",
+    "name": "Ноҳияи Исмоили Сомонӣ",
+    "name:ar": "مقاطعة إسماعيل ساماني",
+    "name:en": "Ismail Samani District",
+    "name:fa": "ناحیه‌ی اسماعیل سامانی",
+    "name:ja": "イスモイル・ソモニ地区",
+    "name:ru": "Район Исмоили Сомони",
+    "name:tg": "Ноҳияи Исмоили Сомонӣ",
+    "old_name": "Октябрьский",
+    "type": "boundary",
+    "wikidata": "Q109986322",
+    "wikipedia": "tg:Ноҳияи Исмоили Сомонӣ"
+  }
+},
+{
+  "type": "relation",
+  "id": 11018182,
+  "center": {
+    "lat": 38.5710496,
+    "lon": 68.7354512
+  },
+  "tags": {
+    "admin_level": "7",
+    "alt_name:en": "Avicenna District",
+    "boundary": "administrative",
+    "name": "Ноҳияи Сино",
+    "name:ar": "مقاطعة سينو",
+    "name:en": "Sino district",
+    "name:fa": "ناحیه‌ی سینا",
+    "name:ru": "Сино",
+    "official_name:fa": "ناحیه‌ی ابو علی سینا",
+    "official_name:tg": "Ноҳияи Абӯалӣ Ибни Сино",
+    "old_name": "Фрунзенский",
+    "type": "boundary",
+    "wikipedia": "ru:Душанбе"
+  }
+}
+
+  ]
+}

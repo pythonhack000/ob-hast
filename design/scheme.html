@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Об ҳаст? · мнемосхема</title>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+<style>
+  :root {
+    --paper: #F3F6F6; --ink: #0F1C1F; --ink2: #4B5A5E; --ink3: #859396; --rule: rgba(15, 28, 31, .12);
+    --pipe: #DCE3E4; --water: #1497AC; --water-hi: #8FE0EA; --dry: #C9473A; --weak: #C98A16;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1440px; height: 900px; overflow: hidden; background: var(--paper); color: var(--ink);
+    font: 15px/1.45 "Golos Text", sans-serif; display: grid; grid-template-columns: 1fr 420px; }
+
+  .scheme { position: relative; padding: 32px 0 0 40px; }
+  .scheme header { display: flex; align-items: baseline; gap: 16px; }
+  .brand { font-weight: 600; font-size: 18px; }
+  .meta { font: 13px "JetBrains Mono", monospace; color: var(--ink3); }
+  svg { display: block; margin-top: 8px; }
+
+  .pipe { fill: none; stroke: var(--pipe); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+  .water { fill: none; stroke: var(--water); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .flow { fill: none; stroke: var(--water-hi); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 3 22; animation: flow 1.6s linear infinite; }
+  .flow.slow { animation-duration: 4s; opacity: .7; }
+  .w.weak { stroke: var(--weak); stroke-width: 3; }
+  @keyframes flow { to { stroke-dashoffset: -25; } }
+  .dry { fill: none; stroke: var(--dry); stroke-width: 2; stroke-dasharray: 2 6; }
+
+  .st { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+  .st.dry-end { stroke: var(--dry); fill: var(--dry); }
+  .st.weak-end { stroke: var(--weak); }
+  .lbl { font: 500 14px "Golos Text"; fill: var(--ink); }
+  .sub { font: 12px "JetBrains Mono"; fill: var(--ink3); }
+  .lbl.dry { fill: var(--dry); }
+  .valve { fill: var(--paper); stroke: var(--dry); stroke-width: 2.5; }
+  .plant { fill: var(--ink); }
+  .river { fill: none; stroke: #CFE7EA; stroke-width: 28; stroke-linecap: round; }
+
+  .scrub { position: absolute; left: 40px; right: 40px; bottom: 28px; }
+  .scrub .hours { display: grid; grid-template-columns: repeat(24, 1fr); font: 11px "JetBrains Mono"; color: var(--ink3); }
+  .scrub .track { position: relative; height: 28px; margin-top: 6px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .scrub .plan { position: absolute; top: 4px; height: 8px; background: var(--pipe); }
+  .scrub .fact { position: absolute; top: 16px; height: 8px; background: var(--water); }
+  .scrub .now { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--ink); }
+  .scrub .key { margin-top: 8px; font-size: 12px; color: var(--ink2); display: flex; gap: 20px; }
+  .scrub .key i { display: inline-block; width: 16px; height: 6px; margin-right: 6px; vertical-align: 2px; }
+
+  aside { border-left: 1px solid var(--rule); padding: 32px 32px 24px; display: flex; flex-direction: column; background: #FAFCFC; }
+  .answer { font-size: 30px; line-height: 1.2; font-weight: 500; letter-spacing: -.01em; }
+  .answer em { font-style: normal; color: var(--dry); }
+  .why { margin-top: 14px; color: var(--ink2); font-size: 15px; }
+  .act { margin-top: 20px; display: flex; gap: 12px; align-items: center; }
+  .act button { font: 500 15px "Golos Text"; height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; }
+  .act a { color: var(--ink); font-size: 15px; text-underline-offset: 3px; }
+  h3 { margin-top: 36px; font-size: 13px; font-weight: 500; color: var(--ink3); padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+  .ev { display: grid; grid-template-columns: 52px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+  .ev time { font: 13px "JetBrains Mono"; color: var(--ink3); padding-top: 1px; }
+  .ev b { font-weight: 500; }
+  .demo { margin-top: auto; font: 11px "JetBrains Mono"; color: var(--ink3); }
+  @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+</style>
+</head>
+<body>
+<section class="scheme">
+  <header><span class="brand">Об ҳаст?</span><span class="meta">Душанбе · сеть водоснабжения · вт 16 дек 08:40</span></header>
+
+  <svg width="960" height="760" viewBox="0 -10 940 690">
+    <!-- Varzob river feeding the intake -->
+    <path class="river" d="M470 -20 C 455 30, 480 50, 470 70"/>
+
+    <!-- pipes (casing) -->
+    <g class="pipe">
+      <path id="trunk" d="M470 70 V 250"/>
+      <path id="north" d="M470 150 H 820"/>
+      <path id="west" d="M470 250 L 380 340 L 300 420 H 80"/>
+      <path id="south" d="M470 250 V 560"/>
+      <path id="east" d="M470 250 L 640 420 H 860"/>
+    </g>
+
+    <!-- water inside: full where it flows, cut at the closed valve on the west line -->
+    <g class="water">
+      <path class="w" d="M470 70 V 250"/>
+      <path class="w" d="M470 150 H 820"/>
+      <path class="w" d="M470 250 L 380 340"/>
+      <path class="w" d="M470 250 V 560"/>
+      <path class="w weak" d="M470 250 L 640 420 H 860"/>
+    </g>
+    <g>
+      <path class="flow" d="M470 70 V 250"/>
+      <path class="flow" d="M470 150 H 820"/>
+      <path class="flow" d="M470 250 L 380 340"/>
+      <path class="flow" d="M470 250 V 560"/>
+      <path class="flow slow" d="M470 250 L 640 420 H 860"/>
+    </g>
+    <!-- dry stretch after the valve -->
+    <path class="dry" d="M380 340 L 300 420 H 80"/>
+
+    <!-- intake and pumping station -->
+    <rect class="plant" x="452" y="58" width="36" height="24" rx="3"/>
+    <text class="lbl" x="500" y="66">Водозабор Фишори</text><text class="sub" x="500" y="84">река Варзоб</text>
+    <rect class="plant" x="448" y="236" width="44" height="28" rx="3"/>
+    <text class="lbl" x="506" y="248">Насосная «Самотечная»</text><text class="sub" x="506" y="266">3 насоса из 3 работают</text>
+
+    <!-- valve U-4, closed -->
+    <g transform="translate(380 340) rotate(45)"><path class="valve" d="M-11 -9 L11 9 L11 -9 L-11 9 Z"/></g>
+    <text class="lbl dry" x="250" y="318">Узел У-4</text><text class="sub" x="190" y="336">давления нет с 05:52</text>
+
+    <!-- stations -->
+    <circle class="st" cx="620" cy="150" r="8"/><text class="lbl" x="606" y="132">Исмоили Сомони</text>
+    <circle class="st" cx="820" cy="150" r="8"/><text class="lbl" x="788" y="132">Шохмансур-север</text>
+
+    <circle class="st dry-end" cx="300" cy="420" r="8"/><text class="lbl dry" x="250" y="452">101 мкр</text>
+    <circle class="st dry-end" cx="190" cy="420" r="8"/><text class="lbl dry" x="152" y="452">91 мкр</text>
+    <circle class="st dry-end" cx="80" cy="420" r="8"/><text class="lbl dry" x="44" y="452">82 мкр</text>
+    <text class="sub" x="44" y="472">Сино · 3 микрорайона · 41 жалоба</text>
+
+    <circle class="st" cx="470" cy="420" r="8"/><text class="lbl" x="486" y="425">Зарафшон</text>
+    <circle class="st" cx="470" cy="560" r="8"/><text class="lbl" x="486" y="565">Шохмансур</text>
+
+    <circle class="st weak-end" cx="740" cy="420" r="8"/><text class="lbl" x="712" y="452">Фирдавси</text>
+    <circle class="st weak-end" cx="860" cy="420" r="8"/><text class="lbl" x="818" y="452">Карабаева</text>
+    <text class="sub" x="712" y="472">напор не доходит выше 5 этажа</text>
+  </svg>
+
+  <div class="scrub">
+    <div class="hours"><span>00</span><span></span><span></span><span>03</span><span></span><span></span><span>06</span><span></span><span></span><span>09</span><span></span><span></span><span>12</span><span></span><span></span><span>15</span><span></span><span></span><span>18</span><span></span><span></span><span>21</span><span></span><span></span></div>
+    <div class="track">
+      <span class="plan" style="left:25%;width:12.5%"></span><span class="plan" style="left:75%;width:16.67%"></span>
+      <span class="fact" style="left:25%;width:-0%"></span>
+      <span class="now" style="left:36.1%"></span>
+    </div>
+    <div class="key"><span><i style="background:var(--pipe)"></i>по графику для 82 мкр: 06–09, 18–22</span><span><i style="background:var(--water)"></i>вода была на самом деле: ни разу за сегодня</span></div>
+  </div>
+</section>
+
+<aside>
+  <p class="answer">В Сино <em>нет воды</em> у трёх микрорайонов. Обрыв на узле У-4.</p>
+  <p class="why">Насосная «Самотечная» качает, Зарафшон и Шохмансур вода получают. После У-4 давления нет с 05:52. Первые жалобы пришли через 22 минуты.</p>
+  <div class="act"><button>Отправить бригаду на У-4</button><a href="#">Написать 1 240 семьям</a></div>
+
+  <h3>Что произошло</h3>
+  <div class="ev"><time>05:52</time><span>Давление после <b>У-4</b> упало до нуля</span></div>
+  <div class="ev"><time>06:14</time><span><b>82 мкр</b>: первый житель нажал «воды нет»</span></div>
+  <div class="ev"><time>07:30</time><span>41 жалоба из <b>82, 91 и 101 мкр</b>. Соседние ветки в норме</span></div>
+  <div class="ev"><time>08:05</time><span><b>Фирдавси</b>: 12 жалоб на слабый напор, третий день подряд</span></div>
+
+  <p class="demo">демо-данные для хакатона · названия узлов условные</p>
+</aside>
+
+<script>
+  // Water fills the network from the intake once on load; afterwards only the bubbles move.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const tl = gsap.timeline({ defaults: { ease: 'power1.inOut' } });
+    document.querySelectorAll('.w').forEach((p, i) => {
+      const len = p.getTotalLength();
+      gsap.set(p, { strokeDasharray: len, strokeDashoffset: len });
+      tl.to(p, { strokeDashoffset: 0, duration: len / 260 }, i === 0 ? 0 : 0.5 + i * 0.12);
+    });
+    tl.from('.flow', { opacity: 0, duration: .4 }, '>-0.2')
+      .from('.dry, .valve, .st.dry-end', { opacity: 0, duration: .3, stagger: .05 }, '>')
+      .from('.answer', { opacity: 0, y: 6, duration: .3 }, '<');
+  }
+</script>
+</body>
+</html>

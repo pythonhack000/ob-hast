@@ -1,0 +1,495 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-15T16:17:28Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 3876118466,
+  "lat": 37.8642824,
+  "lon": 69.9051123,
+  "tags": {
+    "alt_name": "Balkhobi",
+    "fixme": "The place name(s) have been taken from the GEOnet Names Server (which is suitable for OSM use, see our OSM wiki!). But the name(s) can be outdated. So please check the name(s) if you have good, reliable, and legally suitable sources. Thanks!",
+    "int_name": "Balkhobí",
+    "name": "Балхобӣ",
+    "name:en": "Balkhobí",
+    "name:ru": "Балхоби",
+    "name:tg": "Балхобӣ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 4562260634,
+  "lat": 37.8660791,
+  "lon": 69.8465788,
+  "tags": {
+    "int_name": "Tughmagi",
+    "name": "Туғмагӣ",
+    "name:en": "Tughmagi",
+    "name:tg": "Туғмагӣ",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 4604565298,
+  "lat": 38.0045905,
+  "lon": 69.8393034,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Зираки",
+    "name:en": "Ziraki",
+    "name:ru": "Зираки",
+    "place": "village",
+    "wikidata": "Q30972021"
+  }
+},
+{
+  "type": "node",
+  "id": 5370718841,
+  "lat": 38.0034030,
+  "lon": 69.8542607,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Шар-Шар",
+    "name:en": "Shar-shar",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 5370718857,
+  "lat": 38.0169736,
+  "lon": 69.9282816,
+  "tags": {
+    "name": "Толей-Нав",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 5370718858,
+  "lat": 37.9771305,
+  "lon": 69.8881987,
+  "tags": {
+    "name": "Кулдиман",
+    "name:ru": "Кульдиман",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 5370719740,
+  "lat": 37.9827764,
+  "lon": 69.9022071,
+  "tags": {
+    "name": "А.Рудаки",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 5372509577,
+  "lat": 38.0092365,
+  "lon": 69.8070430,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Сарёзи-Дашт",
+    "name:en": "Saryozi-Dasht",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 5372509958,
+  "lat": 38.0181162,
+  "lon": 69.8411285,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "деҳаи Хоҷа Исҳоқ",
+    "name:en": "Khojaishoq",
+    "name:ru": "Ходжа-Исхок",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 6034986629,
+  "lat": 37.9151629,
+  "lon": 69.8225381,
+  "tags": {
+    "is_in:admin_level8": "Kulob",
+    "name": "Тудаковш",
+    "name:en": "Tudakavsh",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 6035000231,
+  "lat": 37.8937449,
+  "lon": 69.9216533,
+  "tags": {
+    "name": "Момирак",
+    "name:en": "Momirak",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 6970056322,
+  "lat": 37.9426957,
+  "lon": 69.7145525,
+  "tags": {
+    "name": "гелет",
+    "name:en": "Ghelot",
+    "name:ru": "Гелот",
+    "place": "village",
+    "wikidata": "Q30971555"
+  }
+},
+{
+  "type": "node",
+  "id": 6970056323,
+  "lat": 37.9611807,
+  "lon": 69.7321585,
+  "tags": {
+    "name": "Дарначи",
+    "name:en": "Darnaychi",
+    "name:ru": "дарнайчи",
+    "place": "village",
+    "wikidata": "Q30971553"
+  }
+},
+{
+  "type": "node",
+  "id": 6970115742,
+  "lat": 37.9385829,
+  "lon": 69.7507240,
+  "tags": {
+    "name": "Рахманберды",
+    "name:en": "Rakhmanberdy",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 6970202306,
+  "lat": 37.9693297,
+  "lon": 69.7537045,
+  "tags": {
+    "name": "Чинор",
+    "place": "village",
+    "wikidata": "Q30971564"
+  }
+},
+{
+  "type": "node",
+  "id": 6970205731,
+  "lat": 37.9811534,
+  "lon": 69.7440678,
+  "tags": {
+    "name": "Пахтакор",
+    "place": "village",
+    "wikidata": "Q30974728"
+  }
+},
+{
+  "type": "node",
+  "id": 6970234821,
+  "lat": 37.9705307,
+  "lon": 69.7677593,
+  "tags": {
+    "name": "Гультеппа",
+    "place": "village",
+    "wikidata": "Q30974729"
+  }
+},
+{
+  "type": "node",
+  "id": 11572259826,
+  "lat": 37.9542887,
+  "lon": 69.8037742,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Корези Боло",
+    "name:en": "Korezi Bolo",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 11572261721,
+  "lat": 37.9236060,
+  "lon": 69.7712142,
+  "tags": {
+    "is_in:admin_level8": "Kulob",
+    "name": "Чорбоғ",
+    "name:en": "Chorbogh",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 11572276366,
+  "lat": 37.9806346,
+  "lon": 69.8266804,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Офтоблиқо",
+    "name:en": "Oftobliqo",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 11572276367,
+  "lat": 37.9578952,
+  "lon": 69.8158999,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Сангпар",
+    "name:en": "Sangpar",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 11572288970,
+  "lat": 37.9632528,
+  "lon": 69.8135486,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Баҳористон",
+    "name:en": "Bahoriston",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 11572295424,
+  "lat": 37.9309840,
+  "lon": 69.7781091,
+  "tags": {
+    "is_in:admin_level8": "Kulob",
+    "name": "Пахтакор",
+    "name:en": "Pakhtakor",
+    "old_name": "Шакархон",
+    "old_name:en": "Shakarkhon",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12573906302,
+  "lat": 37.9419638,
+  "lon": 69.8154974,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Гулбоғ",
+    "name:en": "Gulbogh",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12573906303,
+  "lat": 37.9551282,
+  "lon": 69.7917652,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Чашмасор",
+    "name:en": "Chashmasor",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12573906304,
+  "lat": 37.9633843,
+  "lon": 69.7931814,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Бахтобод",
+    "name:en": "Bakhtobod",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12573906305,
+  "lat": 37.9595609,
+  "lon": 69.8054981,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Ҳакимобод",
+    "name:en": "Hakimobod",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12573906306,
+  "lat": 37.9346530,
+  "lon": 69.7898126,
+  "tags": {
+    "is_in:admin_level8": "Ziraki",
+    "name": "Корези поён",
+    "name:en": "Korezi-Poyon",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578556484,
+  "lat": 37.9238209,
+  "lon": 69.7536993,
+  "tags": {
+    "is_in:admin_level8": "Kulob",
+    "name": "Обшорон",
+    "name:en": "Obshoron",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578556485,
+  "lat": 37.8836605,
+  "lon": 69.7390222,
+  "tags": {
+    "is_in:admin_level8": "Kulob",
+    "name": "Навобад",
+    "name:en": "Navobod",
+    "old_name:en": "Panjsola",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578556486,
+  "lat": 37.8990026,
+  "lon": 69.7495365,
+  "tags": {
+    "is_in:admin_level8": "Kulob",
+    "name": "Лағмон",
+    "name:en": "Laghmon",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578556487,
+  "lat": 37.9175917,
+  "lon": 69.7623253,
+  "tags": {
+    "is_in:admin_level8": "Kulob",
+    "name": "Саричашма",
+    "name:en": "Sari-Chasma",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578601493,
+  "lat": 37.8950579,
+  "lon": 69.7648023,
+  "tags": {
+    "is_in:admin_level8": "Zarbdor",
+    "name": "Куҳнашаҳри -2",
+    "name:en": "Kuhnashahr #2",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578601494,
+  "lat": 37.9023910,
+  "lon": 69.7645420,
+  "tags": {
+    "is_in:admin_level8": "Zarbdor",
+    "name": "Куҳнашаҳри -1",
+    "name:en": "Kuhnashahr #1",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578606900,
+  "lat": 37.8689546,
+  "lon": 69.7532487,
+  "tags": {
+    "is_in:admin_level8": "Zarbdor",
+    "name": "Андароб",
+    "name:en": "Andarob",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578624573,
+  "lat": 37.8629598,
+  "lon": 69.7260608,
+  "tags": {
+    "is_in:admin_level8": "Zarbdor",
+    "name": "Давлатобод",
+    "name:en": "Davlatobod",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578648305,
+  "lat": 37.8874794,
+  "lon": 69.7888630,
+  "tags": {
+    "is_in:admin_level8": "Zarbdor",
+    "name": "Файзободи боло",
+    "name:en": "Fayzobodi-bolo",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578648306,
+  "lat": 37.8731596,
+  "lon": 69.7739124,
+  "tags": {
+    "is_in:admin_level8": "Zarbdor",
+    "name": "Ватаншо Шамсов",
+    "name:en": "Vatansho Shamsov",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578648307,
+  "lat": 37.8814826,
+  "lon": 69.7584347,
+  "tags": {
+    "is_in:admin_level8": "Zarbdor",
+    "name": "Саросиёб",
+    "name:en": "Sarosyob",
+    "place": "village"
+  }
+},
+{
+  "type": "node",
+  "id": 12578648312,
+  "lat": 37.8625048,
+  "lon": 69.7559164,
+  "tags": {
+    "is_in:admin_level8": "Zarbdor",
+    "name": "Зарбдор",
+    "name:en": "Zarbdor",
+    "place": "village"
+  }
+}
+
+  ]
+}

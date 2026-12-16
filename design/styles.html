@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Об ҳаст? · style study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Atkinson+Hyperlegible:wght@400;700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* truba: GOST 14202 paints water pipes green; green here means "water is on" */
+  :root, [data-theme="truba"] {
+    --bg: #E9EDEA; --surface: #F6F8F6; --raise: #FFFFFF; --ink: #17211C; --ink2: #4E5A54; --ink3: #7D8882;
+    --line: rgba(23, 33, 28, .10); --accent: #1D7A46; --on-accent: #FFFFFF;
+    --down: #B0402C; --weak: #A87A1C; --map: #DDE3DF; --river: #B9C6BF; --road: #F4F6F4;
+    --font: "Golos Text", sans-serif; --mono: "IBM Plex Mono", monospace; --radius: 10px; --head-bg: transparent; --head-ink: var(--ink);
+  }
+  [data-theme="night"] {
+    --bg: #101312; --surface: #171B1A; --raise: #1E2321; --ink: #E6EBE9; --ink2: #A3ADA9; --ink3: #6E7874;
+    --line: rgba(230, 235, 233, .09); --accent: #F0BE4A; --on-accent: #17130A;
+    --down: #E0664F; --weak: #C9A13F; --map: #151918; --river: #24302C; --road: #1F2523;
+    --font: "IBM Plex Sans", sans-serif; --mono: "IBM Plex Mono", monospace; --radius: 6px; --head-bg: transparent; --head-ink: var(--ink);
+  }
+  [data-theme="blue"] {
+    --bg: #F1F5F9; --surface: #F8FAFC; --raise: #FFFFFF; --ink: #0F172A; --ink2: #475569; --ink3: #94A3B8;
+    --line: #E2E8F0; --accent: #0369A1; --on-accent: #FFFFFF;
+    --down: #DC2626; --weak: #D97706; --map: #E0F2FE; --river: #7DD3FC; --road: #FFFFFF;
+    --font: "Atkinson Hyperlegible", sans-serif; --mono: "Atkinson Hyperlegible", sans-serif; --radius: 14px; --head-bg: transparent; --head-ink: var(--ink);
+  }
+  /* ministry: the navy of mewr.tj, flag colours only as a hairline, no state emblem */
+  [data-theme="ministry"] {
+    --bg: #EEF1F5; --surface: #FFFFFF; --raise: #FFFFFF; --ink: #1B2430; --ink2: #4A5563; --ink3: #7C8794;
+    --line: #DCE1E8; --accent: #205081; --on-accent: #FFFFFF;
+    --down: #B3261E; --weak: #A8741A; --map: #E4E9EF; --river: #A9BCD3; --road: #F7F9FB;
+    --font: "PT Sans", sans-serif; --mono: "IBM Plex Mono", monospace; --radius: 4px; --head-bg: #205081; --head-ink: #FFFFFF;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font); width: 1440px; height: 900px; overflow: hidden; }
+  .shell { display: grid; grid-template-columns: 1fr 360px; grid-template-rows: 64px minmax(0, 1fr); gap: 16px 24px; padding: 0 24px 24px; height: 100%; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; height: 64px; padding: 0 24px; margin: 0 -24px;
+    background: var(--head-bg); color: var(--head-ink); }
+  [data-theme="ministry"] header { text-transform: uppercase; letter-spacing: .02em; font-size: 14px; box-shadow: inset 0 -4px 0 0 #fff, 0 2px 0 0 #CC0000, 0 4px 0 0 #fff, 0 6px 0 0 #006600; margin-bottom: 6px; }
+  .brand { font-weight: 600; font-size: 20px; letter-spacing: -.01em; }
+  [data-theme="ministry"] .brand { text-transform: none; letter-spacing: 0; }
+  .when { color: inherit; opacity: .7; font-family: var(--mono); font-size: 13px; }
+  .tabs { margin-left: auto; display: flex; gap: 4px; }
+  .tabs span { padding: 6px 12px; border-radius: var(--radius); font-size: 14px; opacity: .75; }
+  .tabs span.on { opacity: 1; background: var(--raise); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+  [data-theme="ministry"] .tabs span.on { background: rgba(255,255,255,.16); color: #fff; box-shadow: none; }
+
+  main { display: grid; grid-template-columns: 380px 1fr; grid-template-rows: auto 1fr; gap: 16px; min-height: 0; }
+  .stats { grid-column: 1 / -1; display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 1px; background: var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+  .stat { background: var(--surface); padding: 16px 20px; }
+  .stat b { display: block; font: 500 32px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .stat b small { font-size: 16px; color: var(--ink3); font-weight: 400; }
+  .stat .k { color: var(--ink2); font-size: 13px; margin-top: 4px; }
+  .stat.hot b { color: var(--down); }
+
+  .alarms { background: var(--surface); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .alarms h2 { font-size: 15px; font-weight: 600; padding: 16px 20px 8px; display: flex; justify-content: space-between; }
+  .alarms h2 span { font: 400 13px var(--mono); color: var(--ink3); }
+  .alarm { padding: 12px 20px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+  .alarm .where { font-weight: 500; }
+  .alarm .what { color: var(--ink2); font-size: 13px; grid-column: 1; }
+  .alarm .n { grid-row: 1 / 3; grid-column: 2; align-self: center; font: 500 13px var(--mono); color: var(--ink2); text-align: right; }
+  .alarm .act { grid-column: 1 / -1; margin-top: 8px; display: flex; gap: 8px; }
+  .btn { font: 500 13px var(--font); padding: 6px 12px; border-radius: calc(var(--radius) - 2px); border: 0; background: var(--accent); color: var(--on-accent); }
+  .btn.ghost { background: transparent; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); }
+
+  /* status band: the pipe-marking ring with a flow arrow (truba); a plain dot elsewhere */
+  .band { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 2px 8px 2px 6px; border-radius: 3px; color: #fff; margin-right: 6px; vertical-align: 1px; }
+  .band::before { content: "→"; font-size: 11px; }
+  .band.down { background: var(--down); } .band.weak { background: var(--weak); } .band.ok { background: var(--accent); color: var(--on-accent); }
+  [data-theme="truba"] .band { background-image: repeating-linear-gradient(90deg, transparent 0 14px, rgba(255,255,255,.22) 14px 16px); }
+  [data-theme="night"] .band, [data-theme="blue"] .band, [data-theme="ministry"] .band { background: none !important; color: var(--ink2); padding-left: 0; }
+  [data-theme="night"] .band::before, [data-theme="blue"] .band::before, [data-theme="ministry"] .band::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  [data-theme="night"] .band.down, [data-theme="blue"] .band.down, [data-theme="ministry"] .band.down { color: var(--down); }
+  [data-theme="night"] .band.weak, [data-theme="blue"] .band.weak, [data-theme="ministry"] .band.weak { color: var(--weak); }
+
+  .map { background: var(--map); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); position: relative; overflow: hidden; }
+  .map svg { width: 100%; height: 100%; display: block; }
+  .legend { position: absolute; left: 16px; bottom: 16px; background: var(--raise); border-radius: calc(var(--radius) - 2px); padding: 8px 12px; font-size: 12px; color: var(--ink2); display: flex; gap: 14px; box-shadow: 0 0 0 1px var(--line); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+  .phone { background: var(--surface); border-radius: 28px; box-shadow: 0 0 0 1px var(--line), 0 0 0 8px var(--raise), 0 0 0 9px var(--line); margin: 8px 8px 0; display: flex; flex-direction: column; overflow: hidden; }
+  .phone .top { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+  .phone .ava { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+  .phone .top small { display: block; color: var(--ink3); font-size: 12px; }
+  .chat { flex: 1; padding: 16px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .msg { max-width: 86%; padding: 8px 12px; border-radius: 14px; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+  .msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  .msg .t { display: block; font: 11px var(--mono); color: var(--ink3); margin-top: 2px; text-align: right; }
+  .msg.me .t { color: inherit; opacity: .7; }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-top: 1px solid var(--line); }
+  .keys span { text-align: center; padding: 10px 6px; border-radius: calc(var(--radius) - 2px); background: var(--raise); box-shadow: 0 0 0 1px var(--line); font-size: 13px; font-weight: 500; }
+  .keys span.main { background: var(--down); color: #fff; box-shadow: none; }
+  .tag { position: fixed; right: 24px; bottom: 8px; font: 12px var(--mono); color: var(--ink3); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <span class="brand">Об ҳаст?</span>
+    <span class="when">Душанбе · Хатлон · 16 дек, 08:40</span>
+    <nav class="tabs"><span class="on">Сейчас</span><span>Системы</span><span>Оплата</span><span>Пробы</span><span>Отчёт</span></nav>
+  </header>
+
+  <main>
+    <section class="stats">
+      <div class="stat hot"><b>14 <small>из 212 домов</small></b><div class="k">без воды, хотя по графику она должна быть</div></div>
+      <div class="stat"><b>9 <small>из 83</small></b><div class="k">сельских систем стоят</div></div>
+      <div class="stat"><b>71%</b><div class="k">собрано за ноябрь</div></div>
+      <div class="stat"><b>2</b><div class="k">пробы с E. coli за неделю</div></div>
+    </section>
+
+    <section class="alarms">
+      <h2>Тревоги <span>4 открыты</span></h2>
+      <div class="alarm">
+        <div class="where"><span class="band down">нет воды</span>Сино, 82 мкр, д. 14</div>
+        <div class="what">3 ч без воды, по графику подача с 06:00</div>
+        <div class="n">7 жалоб</div>
+        <div class="act"><button class="btn">Бригада выехала</button><button class="btn ghost">Сообщить жильцам</button></div>
+      </div>
+      <div class="alarm">
+        <div class="where"><span class="band weak">слабый напор</span>Фирдавси, Карабаева 52</div>
+        <div class="what">с 5 этажа и выше, третий день подряд</div>
+        <div class="n">12 жалоб</div>
+      </div>
+      <div class="alarm">
+        <div class="where"><span class="band down">система стоит</span>Колхозобод, Балджуван</div>
+        <div class="what">с 11 декабря, 340 семей, оператор не отмечался</div>
+        <div class="n">5 дней</div>
+      </div>
+      <div class="alarm">
+        <div class="where"><span class="band weak">мутная вода</span>Шохмансур, Зарафшон 3</div>
+        <div class="what">жители прислали 2 фото, проба не взята</div>
+        <div class="n">4 жалобы</div>
+      </div>
+    </section>
+
+    <section class="map">
+      <svg viewBox="0 0 700 520" preserveAspectRatio="xMidYMid slice">
+        <path d="M330 -10 C 320 80, 360 140, 340 220 S 300 380, 340 540" fill="none" stroke="var(--river)" stroke-width="14" stroke-linecap="round"/>
+        <g stroke="var(--road)" stroke-width="6" fill="none" stroke-linecap="round">
+          <path d="M0 260 L700 230"/><path d="M120 0 L180 520"/><path d="M520 0 L470 520"/><path d="M0 120 L700 160"/><path d="M0 400 L700 380"/>
+        </g>
+        <g fill="var(--accent)" opacity=".75">
+          <circle cx="90" cy="300" r="6"/><circle cx="140" cy="330" r="6"/><circle cx="210" cy="180" r="6"/><circle cx="250" cy="300" r="6"/><circle cx="420" cy="120" r="6"/><circle cx="460" cy="200" r="6"/><circle cx="560" cy="280" r="6"/><circle cx="610" cy="340" r="6"/><circle cx="400" cy="420" r="6"/><circle cx="230" cy="440" r="6"/><circle cx="600" cy="90" r="6"/><circle cx="70" cy="180" r="6"/><circle cx="520" cy="440" r="6"/>
+        </g>
+        <g fill="var(--weak)"><circle cx="180" cy="250" r="8"/><circle cx="500" cy="330" r="8"/></g>
+        <g fill="var(--down)"><circle cx="120" cy="420" r="10"/><circle cx="150" cy="445" r="8"/><circle cx="110" cy="455" r="8"/></g>
+        <circle cx="128" cy="440" r="44" fill="none" stroke="var(--down)" stroke-width="2" stroke-dasharray="4 5"/>
+        <text x="182" y="432" font-family="var(--font)" font-size="14" fill="var(--ink)">Сино, 82 мкр · 3 дома без воды</text>
+      </svg>
+      <div class="legend"><span><i style="background:var(--accent)"></i>вода есть</span><span><i style="background:var(--weak)"></i>слабо</span><span><i style="background:var(--down)"></i>нет</span></div>
+    </section>
+  </main>
+
+  <aside class="phone">
+    <div class="top"><span class="ava">Об</span><div><b>Об ҳаст?</b><small>бот · Сино, 82 мкр, д. 14</small></div></div>
+    <div class="chat">
+      <div class="msg">У вас вода обычно 06:00–09:00 и 18:00–22:00. Сейчас её нет у 7 соседей.<span class="t">08:12</span></div>
+      <div class="msg me">Воды нет<span class="t">08:14</span></div>
+      <div class="msg">Записала. Водоканал видит ваш дом на карте.<span class="t">08:14</span></div>
+      <div class="msg">Бригада выехала, ориентир до 11:00.<span class="t">08:41</span></div>
+    </div>
+    <div class="keys"><span class="main">Воды нет</span><span>Слабый напор</span><span>Мутная вода</span><span>Вода есть</span></div>
+  </aside>
+</div>
+<div class="tag" id="tag"></div>
+<script>
+  const t = new URLSearchParams(location.search).get('theme') || 'truba';
+  document.documentElement.dataset.theme = t;
+  document.getElementById('tag').textContent = t;
+</script>
+</body>
+</html>

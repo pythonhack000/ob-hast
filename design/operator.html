@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Об ҳаст? · диспетчер</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #0F1C1F; --ink2: #47565A; --ink3: #7B898C; --paper: #F3F6F6; --water: #0A7F97; --dry: #D23A2A; --weak: #C9820A; --line: rgba(15, 28, 31, .12); }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/1.4 "Golos Text", sans-serif; color: var(--ink); background: var(--paper); font-variant-numeric: tabular-nums; max-width: 520px; margin: 0 auto; padding: 16px 16px 40px; }
+  button, input { font: inherit; color: inherit; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  header b { font-weight: 600; color: var(--ink2); }
+  header small { color: var(--ink3); font-size: 13px; }
+  h1 { margin-top: 14px; font-size: 22px; font-weight: 500; line-height: 1.25; }
+  .note { margin-top: 6px; color: var(--ink2); }
+  .pin { margin-top: 20px; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .pin input { height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 20px; letter-spacing: .2em; }
+  .pin button, .acts button { height: 48px; padding: 0 16px; border: 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 500; cursor: pointer; }
+  .err { margin-top: 10px; color: var(--dry); }
+  ul { list-style: none; padding: 0; margin-top: 16px; }
+  li { padding: 14px 0; border-top: 1px solid var(--line); }
+  li:first-child { border-top: 0; }
+  .what { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: baseline; }
+  .what i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+  .what b { font-weight: 600; }
+  .what small, .meta { color: var(--ink3); font-size: 13px; }
+  .meta { margin: 4px 0 0 20px; }
+  .acts { margin: 10px 0 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts button.ok { background: var(--water); }
+  .acts.one { grid-template-columns: 1fr; }
+  #vNotices h1 { margin-top: 18px; font-size: 18px; }
+  .acts button:disabled { background: #B9C3C5; cursor: default; }
+  .done { margin: 8px 0 0 20px; color: var(--water); font-weight: 500; }
+  .empty { margin-top: 24px; color: var(--ink2); }
+  .tabs { display: flex; gap: 18px; margin-top: 16px; border-bottom: 1px solid var(--line); }
+  .tabs button { padding: 0 0 9px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--ink3); font-weight: 500; cursor: pointer; }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--ink); }
+  form.notice { margin-top: 16px; display: grid; gap: 18px; }
+  fieldset { border: 0; padding: 0; min-width: 0; }
+  legend { padding: 0; margin-bottom: 8px; font-size: 13px; color: var(--ink2); }
+  legend small { margin-left: 6px; color: var(--water); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 14px; cursor: pointer; transition: background-color .12s, color .12s; }
+  .chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .chips.zones button { min-height: 34px; padding: 0 10px; font-size: 13px; }
+  .more { margin-top: 10px; padding: 0; border: 0; background: none; color: var(--water); font-weight: 500; cursor: pointer; }
+  #nZones h3 { margin: 14px 0 6px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+  .cal { padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .cal header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 500; }
+  .cal header button { width: 40px; height: 40px; border: 0; border-radius: 4px; background: var(--paper); font-size: 18px; cursor: pointer; }
+  .cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .cal .wd { padding: 4px 0; text-align: center; font-size: 12px; color: var(--ink3); }
+  .cal .grid button { height: 40px; border: 0; background: none; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .cal .grid button:disabled { color: #C3CBCD; cursor: default; }
+  .cal .grid button.in { background: #E3EEF0; }
+  .cal .grid button.edge { background: var(--ink); color: #fff; border-radius: 4px; }
+  .cal .grid button.today { box-shadow: inset 0 -2px 0 var(--water); }
+  .cal p { margin: 8px 0 0; font-size: 13px; color: var(--ink3); }
+  .times { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .times label { display: grid; gap: 4px; font-size: 13px; color: var(--ink3); }
+  .times input { height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .span { margin-top: 10px; padding: 10px 12px; border-radius: 4px; background: #E3EEF0; font-size: 14px; }
+  .span b { font-weight: 600; }
+  #nOwn { width: 100%; height: 44px; margin-top: 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; }
+  form.notice textarea { width: 100%; min-height: 96px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; resize: vertical; }
+  .send { height: 48px; border: 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 500; cursor: pointer; }
+  .send:disabled { background: #B9C3C5; }
+  .preview { padding: 10px 12px; border-radius: 12px 12px 12px 4px; background: #fff; box-shadow: 0 0 0 1px var(--line); white-space: pre-line; font-size: 14px; }
+  .cap { margin: 10px 0 4px; font-size: 13px; color: var(--ink2); }
+  .cap:first-of-type { margin-top: 0; }
+  .preview.mine { margin-top: 6px; border-left: 3px solid var(--water); }
+  .sent { color: var(--water); font-weight: 500; }
+  .logo { display: inline-flex; align-items: center; gap: 8px; }
+  .logo .mark { width: 16px; height: 22px; }
+  .logo b { font-size: 16px; font-weight: 600; }
+  .logo span { padding-left: 8px; border-left: 1px solid var(--line); color: var(--ink2); }
+  .acts button.quiet { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .chips.pick { margin: 8px 0 0 20px; }
+  .chips.pick button { min-height: 44px; }
+  .work { margin: 8px 0 0 20px; font-size: 14px; color: var(--ink2); }
+  .work p { margin-top: 4px; }
+  .work b { font-weight: 600; color: var(--ink); }
+  .work .far, .work b.far { color: var(--weak); }
+  .pair { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pair figure { margin: 0; }
+  .pair img, .pair span { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: #E3EEF0; color: var(--ink3); }
+  .pair figcaption { margin-top: 2px; font-size: 12px; color: var(--ink3); }
+  .work details { margin-top: 8px; }
+  .work summary, .call summary { cursor: pointer; color: var(--water); font-weight: 500; }
+  ol.log { list-style: none; padding: 0; margin-top: 6px; }
+  ol.log li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  ol.log time { color: var(--ink3); }
+  ol.log img { display: block; margin-top: 4px; width: 120px; height: 90px; object-fit: cover; border-radius: 4px; }
+  ol.sent { list-style: none; padding: 0; }
+  ol.sent li { padding: 8px 0 12px; border-top: 1px solid var(--line); }
+  ol.sent time { color: var(--ink3); }
+  ol.sent .said { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+  ol.sent img { display: block; margin-top: 8px; width: 100%; max-height: 360px; object-fit: cover; border-radius: 4px; }
+  ol.sent audio { display: block; margin-top: 8px; width: 100%; height: 36px; }
+  ol.sent .spot { position: relative; display: block; margin-top: 8px; height: 180px; overflow: hidden; border-radius: 4px; background: var(--line); }
+  ol.sent .spot img { position: absolute; width: 256px; height: 256px; max-height: none; margin: 0; border-radius: 0; object-fit: fill; }
+  ol.sent .spot i { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; border: 4px solid var(--weak); box-shadow: 0 0 0 1px rgba(15, 28, 31, .3); }
+  ol.sent .spot::after { content: '© OpenStreetMap'; position: absolute; right: 0; bottom: 0; padding: 1px 4px; font-size: 11px; color: var(--ink2); background: rgba(255, 255, 255, .8); }
+  ol.log audio { display: block; margin-top: 4px; width: 100%; height: 36px; }
+  .ret { margin: 10px 0 0 20px; display: grid; gap: 8px; }
+  .ret textarea, #qNote, #qZone { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; }
+  .ret textarea { min-height: 72px; resize: vertical; }
+  .ret .acts { margin-left: 0; }
+  .ret .chips button { text-align: left; padding: 8px 12px; }
+  .call { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+  #vCall { margin-top: 10px; display: grid; gap: 8px; }
+  #qZone, #qNote { height: 44px; }
+  #cNew { margin-top: 8px; }
+  .demo { margin: 6px 0 0 20px; font-size: 13px; color: var(--ink3); }
+  .demo button { padding: 4px 0; border: 0; background: none; color: var(--water); font-size: 13px; font-weight: 500; cursor: pointer; }
+  #cNew input { font-size: 16px; letter-spacing: 0; }
+  #cList .meta, #mList .meta { line-height: 1.5; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><span class="logo"><svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="drop"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#drop)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Об ҳаст?</b><span>диспетчер</span></span><small id="clock"></small></header>
+
+<section id="login">
+  <h1>Вход для диспетчера</h1>
+  <p class="note">PIN выдаёт старший смены. Он хранится только на этом телефоне.</p>
+  <form class="pin" id="pinForm"><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="PIN"><button>Войти</button></form>
+  <p class="err" id="pinErr" hidden></p>
+</section>
+
+<section id="desk" hidden>
+  <nav class="tabs" role="tablist"><button role="tab" data-v="list" aria-selected="true">Заявки</button><button role="tab" data-v="crews" aria-selected="false">Бригады</button><button role="tab" data-v="notice" aria-selected="false">Объявление жителям</button></nav>
+  <div id="vList">
+    <h1 id="title">Загружаем заявки</h1>
+    <p class="note" id="sub"></p>
+    <p class="err" id="err" hidden></p>
+    <ul id="list"></ul>
+    <details class="call"><summary>Заявка со звонка</summary>
+      <form id="vCall"><div class="chips" id="qKind"></div><select id="qZone" aria-label="Зона"></select>
+        <input id="qNote" placeholder="Подробности, например: 3 подъезд, течёт из-под асфальта"><button class="send">Добавить заявку</button>
+        <p class="sent" id="qDone" hidden></p></form></details>
+  </div>
+  <div id="vCrews" hidden>
+    <h1 id="cTitle">Загружаем бригады</h1>
+    <p class="note">Бригадир открывает свою ссылку в Telegram и потом сам добавляет рабочих. Наряд получает вся бригада, отметки ставит бригадир.</p>
+    <ul id="cList"></ul>
+    <form class="pin" id="cNew"><input id="cName" placeholder="Бригада 6, Фирдавси" aria-label="Название бригады"><button>Создать</button></form>
+    <p class="err" id="cErr" hidden></p>
+    <h1>Счётчики давления</h1>
+    <p class="note">Счётчик стоит в начале ветки. Давление ниже 60% нормы открывает заявки на все зоны ветки, ещё до первой жалобы. Живых показаний водоканала у нас нет, ссылки «демо» шлют то, что прислал бы счётчик.</p>
+    <ul id="mList"></ul>
+  </div>
+  <div id="vNotices" hidden>
+    <h1 id="nTitle">Объявлений сейчас нет</h1>
+    <ul id="nList"></ul>
+    <h1>Новое объявление</h1>
+  </div>
+  <form class="notice" id="vNotice" hidden>
+    <fieldset><legend>Что</legend><div class="chips" id="nKind"></div><input id="nOwn" placeholder="Свой заголовок, например: Промывка труб" hidden></fieldset>
+    <fieldset><legend>Где, можно несколько районов: <small id="nWhereNote">весь Душанбе</small></legend>
+      <div class="chips" id="nDistricts"></div>
+      <button type="button" class="more" id="nMore" hidden>Уточнить зоны</button>
+      <div id="nZones" hidden></div>
+    </fieldset>
+    <fieldset><legend>Когда</legend>
+      <div class="cal">
+        <header><button type="button" data-month="-1" aria-label="Предыдущий месяц">‹</button><span id="nMonth"></span><button type="button" data-month="1" aria-label="Следующий месяц">›</button></header>
+        <div class="grid" id="nCal"></div>
+        <p id="nCalHint"></p>
+      </div>
+      <div class="times"><label>Начало<input type="time" id="nFrom" value="22:00"></label><label>Конец<input type="time" id="nTo" value="06:00"></label></div>
+      <div class="span" id="nSpan"></div>
+    </fieldset>
+    <fieldset><legend>Текст</legend><textarea id="nText" aria-label="Текст объявления"></textarea></fieldset>
+    <fieldset><legend>Так увидит житель</legend><p class="cap">1. Всем, кто подписан на бота</p><div class="preview" id="nPreview"></div><p class="cap" id="nPersonalCap"></p><div class="preview mine" id="nPersonal"></div></fieldset>
+    <button class="send" id="nSend">Отправить в бот</button>
+    <p class="sent" id="nSent" hidden></p>
+  </form>
+</section>
+
+<script src="branches.js"></script>
+<script>
+  const OPS = 'https://zieioaimuosozshkvxfg.supabase.co/functions/v1/ops';
+  const POLL_MS = 5000;
+  const KIND = {
+    no_water: ['Нет воды', 'var(--dry)', 'Вода пошла'],
+    dirty_water: ['Мутная вода', 'var(--dry)', 'Проба в норме'],
+    low_pressure: ['Слабый напор', 'var(--weak)', 'Напор в норме'],
+    leak: ['Течёт на улице', 'var(--weak)', 'Утечку закрыли'],
+    power_cut: ['Нет света на станции', 'var(--weak)', 'Свет дали'],
+    mudflow_damage: ['Сель повредил трубу', 'var(--dry)', 'Починили'],
+    other: ['Другая проблема', 'var(--weak)', 'Решено'],
+  };
+  const $ = id => document.getElementById(id);
+  const hhmm = iso => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dushanbe' });
+  const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let pin = localStorage.getItem('ops-pin'), done = {};
+
+  const closed = {};
+  async function loadNotices() {
+    const rows = await fetch(OPS + '?announcements').then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!rows) return;
+    const live = rows.filter(a => !a.closed_at).length;
+    $('nTitle').textContent = live ? `${live} ${plural(live, 'объявление идёт', 'объявления идут', 'объявлений идут')} сейчас` : 'Объявлений сейчас нет';
+    $('nList').innerHTML = rows.map(a => `<li><div class="what"><i style="background:${a.closed_at ? 'var(--water)' : 'var(--ink3)'}"></i><span><b>${esc(a.title)}</b> · ${esc(a.target_label)}</span>
+        <small>${a.closed_at ? 'закончено в ' + hhmm(a.closed_at) : a.ends_at ? 'до ' + hhmm(a.ends_at) : ''}</small></div>
+        <p class="meta">личное предупреждение получили ${a.sent} ${plural(a.sent, 'житель', 'жителя', 'жителей')}</p>
+        ${a.closed_at ? '' : `<div class="acts one"><button class="ok" data-close="${a.id}">Работы закончены</button></div>`}
+        ${closed[a.id] ? `<p class="done">${esc(closed[a.id])}</p>` : ''}</li>`).join('');
+  }
+
+  $('nList').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-close]');
+    if (!b) return;
+    b.disabled = true;
+    const res = await fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin }, body: JSON.stringify({ action: 'close', id: +b.dataset.close }) }).catch(() => null);
+    const body = res ? await res.json().catch(() => ({})) : { error: 'Нет связи с сервером, нажмите ещё раз' };
+    if (res?.status === 401) return logout('PIN больше не подходит, введите новый');
+    closed[b.dataset.close] = body.error || `Бот ответил ${body.notified} ${plural(body.notified, 'жителю', 'жителям', 'жителям')} на их предупреждение: вода пошла`;
+    loadNotices();
+  });
+
+  async function load() {
+    $('clock').textContent = hhmm(new Date());
+    loadNotices();
+    try {
+      const res = await fetch(OPS, { headers: { 'x-operator-pin': pin } });
+      if (!res.ok) throw new Error(res.status);
+      draw(await res.json());
+      $('err').hidden = true;
+    } catch {
+      $('err').textContent = 'Нет связи с сервером. Список обновится сам, когда связь вернётся.';
+      $('err').hidden = false;
+    }
+  }
+
+  const CAUSE = { pipe_burst: 'порыв трубы', joint_leak: 'течь на стыке или задвижке', blockage: 'засор', pump_stopped: 'встал насос',
+    no_power: 'нет света на насосной', dig_damage: 'трубу повредили при раскопке', other: 'другая поломка' };
+  const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', arrived: 'отметились на месте', before: 'фото до работ', cause: 'причина',
+    eta: 'срок', photo: 'фото', note: 'пишет', voice: 'голосовое', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям' };
+  const ACTOR = { assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер' };
+  const SOURCE = { meter: 'по счётчику давления', operator: 'со звонка', crew: 'нашла бригада' };
+  const ZONE = { 50: 'перекрыт один дом', 150: 'перекрыт квартал', 400: 'перекрыта улица' };
+  const RETURN_REASONS = ['Нет фото после работ', 'Всё ещё течёт', 'Не то место'];
+  const ANSWERS = ['Заявку приняли, бригада уже едет.', 'Знаем об этой аварии, работаем. Напишем, как будет срок.',
+    'Починили, вода пойдёт в течение часа. Если не пошла, нажмите «Воды нет».', 'Пришлите, пожалуйста, фото поближе и точный адрес.',
+    'Это не сеть водоканала: обратитесь в управляющую компанию вашего дома.'];
+  const FAR_M = 500;
+  // what is open on screen survives the 5-second refresh: a crew picker, a return note being typed
+  const ui = { pick: null, ret: null, note: {}, ans: null, reply: {} };
+  let crews = [], lastDrawn = '';
+
+  function crewState(r) {
+    const who = r.crew_id || 'Бригада';
+    return { open: 'ждёт бригаду', crew_sent: `${who} едет с ${hhmm(r.crew_sent_at)}`, on_site: `${who} на месте с ${hhmm(r.arrived_at)}`,
+      review: `${who} закончила в ${hhmm(r.done_at)}, ждёт приёмки`, fixed: `закрыта в ${hhmm(r.fixed_at)}` }[r.state] || r.state;
+  }
+
+  function picker(key) {
+    if (ui.pick !== key) return '';
+    const ready = crews.filter(c => c.lead), idle = crews.filter(c => !c.lead).map(c => c.id);
+    return `<div class="chips pick">${ready.map(c => {
+      const busy = c.jobs.length ? `${c.jobs.length} ${plural(c.jobs.length, 'наряд', 'наряда', 'нарядов')}` : 'свободна';
+      return `<button type="button" data-send="${esc(key)}" data-crew="${esc(c.id)}"><b>${esc(c.id)}</b> ${esc(c.lead.split(' ')[0])}, ${busy}</button>`;
+    }).join('') || '<span class="meta">Ни у одной бригады нет бригадира в боте: ссылки во вкладке «Бригады»</span>'}</div>
+    ${idle.length && ready.length ? `<p class="meta">${esc(idle.join(', '))}: бригадир ещё не открыл ссылку</p>` : ''}`;
+  }
+
+  function entry(w) {
+    const what = w.step === 'note' ? esc(w.note || '') : w.step === 'eta' ? `воду обещали к ${hhmm(w.note)}` : w.step === 'voice' ? '' :
+      `${STEP[w.step] || w.step}${w.note ? ': ' + esc(w.note) : ''}`;
+    return `<li><time>${hhmm(w.at)}</time><div><b>${esc(ACTOR[w.step] || w.by || w.crew)}</b> ${what}
+      ${w.photo ? `<a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${STEP[w.step]}, ${hhmm(w.at)}" loading="lazy"></a>` : ''}
+      ${w.voice ? `<audio controls preload="none" src="${esc(w.voice)}"></audio>` : ''}</div></li>`;
+  }
+
+  function work(r) {
+    if (!r.crew_id && !r.work.length) return '';
+    const facts = [r.cause && `<b>${CAUSE[r.cause]}</b>`, r.eta && `воду обещали к ${hhmm(r.eta)}`, r.zone_m && ZONE[r.zone_m],
+      r.arrived_m != null && (r.arrived_m > FAR_M ? `<b class="far">отметка в ${(r.arrived_m / 1000).toFixed(1)} км от точки</b>` : `отметка в ${r.arrived_m} м от точки`)].filter(Boolean);
+    const last = step => r.work.filter(w => w.step === step && w.photo).at(-1);
+    const pair = r.state === 'review' || r.state === 'fixed' ? [last('before') || last('found'), last('after')] : [];
+    const votes = r.confirmed_yes + r.confirmed_no;
+    return `<div class="work">
+      ${facts.length ? `<p>${facts.join(' · ')}</p>` : ''}
+      ${r.state === 'on_site' && r.return_note ? `<p class="far">Вернули бригаде: ${esc(r.return_note)}</p>` : ''}
+      ${pair.some(Boolean) ? `<div class="pair">${pair.map((w, i) => `<figure>${w ? `<a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} работ"></a>` : '<span>нет фото</span>'}<figcaption>${i ? 'после' : 'до'}${w ? ', ' + hhmm(w.at) : ''}</figcaption></figure>`).join('')}</div>` : ''}
+      ${votes ? `<p>Жители после приёмки: ${r.confirmed_yes} «вода есть», ${r.confirmed_no} «воды нет»</p>` : ''}
+      ${r.work.length ? `<details ${r.state === 'review' ? 'open' : ''}><summary>Ход работ, ${r.work.length} ${plural(r.work.length, 'запись', 'записи', 'записей')}</summary><ol class="log">${r.work.map(entry).join('')}</ol></details>` : ''}
+    </div>`;
+  }
+
+  // a small map of the spot from OpenStreetMap tiles, the spot in the middle
+  function tiles(lat, lng, z = 17) {
+    const n = 2 ** z, x = (lng + 180) / 360 * n;
+    const y = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+    const tx = Math.floor(x), ty = Math.floor(y), out = [];
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 1; dy++) {
+      out.push(`<img src="https://tile.openstreetmap.org/${z}/${tx + dx}/${ty + dy}.png" alt="" style="left:calc(50% + ${Math.round((tx + dx - x) * 256)}px);top:calc(50% + ${Math.round((ty + dy - y) * 256)}px)">`);
+    }
+    return out.join('');
+  }
+
+  // what residents sent with their reports and what the dispatcher noted from phone calls
+  function evidence(r) {
+    const items = r.evidence || [];
+    if (!items.length) return '';
+    const spot = e => e.lat == null ? '' : `<a class="spot" href="https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=18/${e.lat}/${e.lng}" target="_blank" rel="noopener"
+      aria-label="Точка жителя на карте">${tiles(e.lat, e.lng)}<i></i></a>`;
+    return `<div class="work"><ol class="sent">${items.map(e => `<li><p><time>${hhmm(e.at)}</time> <b>${e.source === 'operator' ? 'Звонок' : 'Житель написал'}</b></p>
+      <p class="said">${e.note ? esc(e.note) : e.voice ? 'голосовое сообщение' : 'без комментария'}</p>
+      ${e.voice ? `<audio controls preload="none" src="${esc(e.voice)}"></audio>` : ''}
+      ${e.photo ? `<a href="${esc(e.photo)}" target="_blank"><img src="${esc(e.photo)}" alt="Фото жителя, ${hhmm(e.at)}" loading="lazy"></a>` : ''}
+      ${spot(e)}</li>`).join('')}</ol></div>`;
+  }
+
+  // one answer to everyone who complained about these incidents; the bot writes it to each of them
+  function answer(key, people) {
+    if (!people) return '';
+    if (ui.ans !== key) return `<div class="acts one"><button class="quiet" data-ans="${key}">Ответить ${people} ${plural(people, 'жителю', 'жителям', 'жителям')} в бот</button></div>`;
+    return `<div class="ret"><div class="chips">${ANSWERS.map(t => `<button type="button" data-answer="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <textarea data-reply="${key}" placeholder="Свой ответ, жители получат его в боте от диспетчера">${esc(ui.reply[key] || '')}</textarea>
+      <div class="acts"><button class="quiet" data-ans="">Не отвечать</button><button class="ok" data-say="${key}">Отправить</button></div></div>`;
+  }
+
+  function actions(r, fixLabel) {
+    if (r.state === 'fixed') return '';
+    if (r.state === 'review') {
+      const typing = ui.ret === r.id;
+      return `<div class="acts"><button class="ok" data-id="${r.id}" data-a="accept">Принять работу</button><button data-ret="${r.id}" ${typing ? 'disabled' : ''}>Вернуть</button></div>
+        ${typing ? `<div class="ret"><div class="chips">${RETURN_REASONS.map(t => `<button type="button" data-reason="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+          <textarea data-note="${r.id}" placeholder="Что поправить, бригада получит это в боте">${esc(ui.note[r.id] || '')}</textarea>
+          <div class="acts one"><button data-id="${r.id}" data-a="return">Отправить бригаде</button></div></div>` : ''}`;
+    }
+    if (r.state === 'open') return `<div class="acts"><button data-pick="${r.id}" ${ui.pick === String(r.id) ? 'disabled' : ''}>Отправить бригаду</button>
+      <button class="ok" data-id="${r.id}" data-a="fixed">${fixLabel}</button></div>${picker(String(r.id))}`;
+    return `<div class="acts one"><button class="quiet" data-id="${r.id}" data-a="fixed">${fixLabel}, без отчёта бригады</button></div>`;
+  }
+
+  function draw(rows) {
+    const sig = JSON.stringify([rows, ui, crews, done]);
+    // redrawing would stop a voice message that is playing and reset open details
+    if (sig === lastDrawn || [...document.querySelectorAll('#list audio')].some(a => !a.paused)) return;
+    const openDetails = new Set([...document.querySelectorAll('#list details[open]')].map(d => d.closest('li').dataset.k));
+    lastDrawn = sig;
+    const open = rows.filter(r => r.state !== 'fixed');
+    const people = open.reduce((s, r) => s + r.reporters, 0), review = open.filter(r => r.state === 'review').length;
+    $('sub').textContent = open.length ? `${people} ${plural(people, 'житель написал', 'жителя написали', 'жителей написали')} в бот.${review ? ` ${review} ${plural(review, 'работа ждёт', 'работы ждут', 'работ ждут')} приёмки.` : ''} Новые сверху.`
+      : 'Как только житель нажмёт в боте «Воды нет» или счётчик покажет падение давления, заявка появится здесь.';
+    // complaints of one kind from one branch, still waiting for a crew, become one card
+    const waiting = open.filter(r => r.system_kind === 'city_zone' && r.state === 'open');
+    const groups = Object.values(Object.groupBy(waiting, r => r.kind)).flatMap(same => groupByBranch(same, r => [r.code]).groups);
+    const grouped = new Set(groups.flatMap(g => g.items));
+    const cards = groups.length + open.filter(r => !grouped.has(r)).length;
+    $('title').textContent = cards ? `${cards} ${plural(cards, 'проблема', 'проблемы', 'проблем')} в работе` + (cards < open.length ? `, ${open.length} ${plural(open.length, 'место', 'места', 'мест')}` : '') : 'Открытых заявок нет';
+    $('list').innerHTML = groups.map(g => {
+      const [label, color, fixLabel] = KIND[g.items[0].kind] || [g.items[0].kind, 'var(--ink3)', 'Закрыть'];
+      const people = g.items.reduce((s, r) => s + r.reporters, 0), key = g.items.map(r => r.id).join(',');
+      const from = [...new Set(g.items.flatMap(r => r.sources))].map(s => SOURCE[s]).filter(Boolean);
+      return `<li data-k="${key}"><div class="what"><i style="background:${color}"></i><span><b>${label}</b> · ${g.items.length} ${plural(g.items.length, 'место', 'места', 'мест')} на одной ветке</span><small>ждут бригаду</small></div>
+        <p class="meta">${esc(g.items.map(r => r.name).join(', '))} · ${[people && `${people} ${plural(people, 'жалоба', 'жалобы', 'жалоб')}`, ...from].filter(Boolean).join(', ')}. Скорее всего причина одна, выше по трубе.</p>
+        <div class="acts"><button data-pick="${key}" ${ui.pick === key ? 'disabled' : ''}>Бригада на ветку</button>
+          <button class="ok" data-ids="${key}" data-a="fixed">${fixLabel} везде</button></div>${picker(key)}${answer(key, people)}
+        ${done[key] ? `<p class="done">${done[key]}</p>` : ''}</li>`;
+    }).join('') + rows.filter(r => !grouped.has(r)).map(r => {
+      const [label, color, fixLabel] = KIND[r.kind] || [r.kind, 'var(--ink3)', 'Закрыть'];
+      const where = r.system_kind === 'village_system' ? `кишлак ${r.name}` : `${r.name}, ${r.district}`;
+      const from = r.sources.filter(s => s !== 'resident').map(s => SOURCE[s]);
+      return `<li data-k="${r.id}"><div class="what"><i style="background:${r.state === 'fixed' ? 'var(--water)' : r.state === 'review' ? 'var(--ink)' : color}"></i><span><b>${label}</b> · ${esc(where)}</span><small>${crewState(r)}</small></div>
+        <p class="meta">${r.reporters ? `${r.reporters} ${plural(r.reporters, 'жалоба', 'жалобы', 'жалоб')} с ${hhmm(r.opened_at)}` : `с ${hhmm(r.opened_at)}`}${from.length ? ', ' + from.join(', ') : ''} · в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')} · ${r.households} квартир</p>
+        ${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
+    }).join('');
+    openDetails.forEach(k => $('list').querySelector(`li[data-k="${k}"] details`)?.setAttribute('open', ''));
+  }
+
+  async function post(body) {
+    const res = await fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin }, body: JSON.stringify(body) }).catch(() => null);
+    if (res?.status === 401) { logout('PIN больше не подходит, введите новый'); return null; }
+    return res ? await res.json().catch(() => ({ error: 'Сервер ответил непонятно' })) : { error: 'Нет связи с сервером, нажмите ещё раз' };
+  }
+
+  const AFTER = { crew: 'Наряд ушёл бригаде в бот', accept: 'Принято. Жители получили фото «после» и вопрос, есть ли вода', return: 'Бригада получила, что поправить', fixed: 'Закрыто' };
+
+  $('list').addEventListener('input', e => {
+    if (e.target.dataset.note) ui.note[e.target.dataset.note] = e.target.value;
+    if (e.target.dataset.reply) ui.reply[e.target.dataset.reply] = e.target.value;
+  });
+  $('list').addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.pick) { ui.pick = b.dataset.pick; return load(); }
+    if (b.dataset.ret) { ui.ret = +b.dataset.ret; return load(); }
+    if (b.dataset.ans !== undefined) { ui.ans = b.dataset.ans || null; return load(); }
+    if (b.dataset.answer) {
+      const area = b.closest('.ret').querySelector('textarea');
+      area.value = ui.reply[area.dataset.reply] = b.dataset.answer;
+      return area.focus();
+    }
+    if (b.dataset.say) {
+      const key = b.dataset.say, text = (ui.reply[key] || '').trim();
+      if (!text) return b.closest('.ret').querySelector('textarea').focus();
+      b.disabled = true;
+      let sent = 0, error = '';
+      for (const id of key.split(',').map(Number)) {
+        const body = await post({ id, action: 'reply', text });
+        if (!body) return;
+        if (body.error) error = body.error; else sent += body.sent;
+      }
+      if (!error) { ui.ans = null; delete ui.reply[key]; }
+      done[key] = error || (sent ? `Ответ ушёл ${sent} ${plural(sent, 'жителю', 'жителям', 'жителям')} в бот` : 'Никто из жалобщиков не подписан на бот, ответ некому доставить');
+      return load();
+    }
+    if (b.dataset.reason) {
+      const area = b.closest('.ret').querySelector('textarea');
+      area.value = area.value ? area.value + '. ' + b.dataset.reason : b.dataset.reason;
+      ui.note[area.dataset.note] = area.value;
+      return;
+    }
+    const key = b.dataset.send ?? b.dataset.ids ?? b.dataset.id;
+    const action = b.dataset.send ? 'crew' : b.dataset.a;
+    if (!action) return;
+    b.disabled = true;
+    let notified = 0, error = '';
+    for (const id of key.split(',').map(Number)) {
+      const body = await post({ id, action, crew: b.dataset.crew, note: ui.note[id] });
+      if (!body) return;
+      if (body.error) error = body.error; else notified += body.notified;
+    }
+    if (!error) { ui.pick = null; if (action === 'return') { ui.ret = null; delete ui.note[key]; } }
+    const told = notified ? `, бот написал ${notified} ${plural(notified, 'жителю', 'жителям', 'жителям')}` : '';
+    done[key] = error || AFTER[action] + (b.dataset.crew ? ` ${b.dataset.crew}` : '') + told;
+    loadCrews();
+    load();
+  });
+
+  async function loadCrews() {
+    const res = await fetch(OPS + '?crews', { headers: { 'x-operator-pin': pin } }).catch(() => null);
+    if (res?.status === 401) return logout('PIN не подошёл, проверьте у старшего смены');
+    if (res?.status === 429) return logout('Слишком много неверных PIN, попробуйте через 15 минут');
+    if (!res?.ok) return;
+    crews = await res.json();
+    drawCrews();
+  }
+
+  const links = {};
+  function drawCrews() {
+    const busy = crews.filter(c => c.jobs.length).length;
+    $('cTitle').textContent = `${crews.length} ${plural(crews.length, 'бригада', 'бригады', 'бригад')}, ${busy} на нарядах`;
+    $('cList').innerHTML = crews.map(c => {
+      const job = c.jobs[0];
+      const status = job ? `${{ crew_sent: 'едет', on_site: 'на месте', review: 'сдала работу' }[job.state]}: ${esc(job.place)}${c.jobs.length > 1 ? ` и ещё ${c.jobs.length - 1}` : ''}` : 'свободна';
+      return `<li><div class="what"><i style="background:${job ? 'var(--weak)' : 'var(--water)'}"></i><span><b>${esc(c.id)}</b> · ${esc(c.name)}</span><small>${status}</small></div>
+        <p class="meta">${c.lead ? `Бригадир: ${esc(c.lead)}<br>${c.workers.length ? `Рабочие: ${esc(c.workers.join(', '))}` : 'Рабочих нет: бригадир добавит их в боте, кнопка «Состав бригады»'}`
+          : 'Бригадира нет. Скопируйте ссылку и отправьте её бригадиру в Telegram'}</p>
+        <div class="acts one">${c.lead ? `<button class="quiet" data-relink="${esc(c.id)}">Сменить бригадира</button>` : `<button data-copy="${esc(c.link)}" data-c="${esc(c.id)}">Скопировать ссылку бригадира</button>`}</div>
+        ${links[c.id] ? `<p class="done">${esc(links[c.id])}</p>` : ''}</li>`;
+    }).join('');
+  }
+
+  $('cList').addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.copy) {
+      await navigator.clipboard.writeText(b.dataset.copy).catch(() => {});
+      links[b.dataset.c] = `Скопировано, отправьте бригадиру: ${b.dataset.copy}`;
+    }
+    if (b.dataset.relink) {
+      const body = await post({ action: 'crew_link', crew: b.dataset.relink });
+      if (!body) return;
+      links[b.dataset.relink] = body.error || `Старая ссылка больше не работает. Новому бригадиру отправьте эту, прежний останется рабочим: ${body.link}`;
+      return loadCrews();
+    }
+    drawCrews();
+  });
+
+  $('cNew').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('cName').value.trim();
+    if (!name) return;
+    const body = await post({ action: 'crew_new', name });
+    if (!body) return;
+    if (!body.error) { $('cName').value = ''; links[body.id] = `Создана ${body.id}. Ссылка бригадира: ${body.link}`; }
+    $('cErr').textContent = body.error || ''; $('cErr').hidden = !body.error;
+    loadCrews();
+  });
+
+  async function loadMeters() {
+    const meters = await fetch(OPS + '?meters').then(r => r.ok ? r.json() : []).catch(() => []);
+    $('mList').innerHTML = meters.map(m => {
+      const low = m.bar != null && m.bar < m.normal_bar * 0.6;
+      return `<li><div class="what"><i style="background:${m.bar == null ? 'var(--ink3)' : low ? 'var(--dry)' : 'var(--water)'}"></i><span><b>${esc(m.id)}</b> · ${esc(m.name)}</span>
+        <small>${m.bar == null ? 'нет показаний' : `${String(m.bar).replace('.', ',')} бар в ${hhmm(m.read_at)}`}</small></div>
+        <p class="meta">норма ${String(m.normal_bar).replace('.', ',')} бар · питает ${m.zones.length} ${plural(m.zones.length, 'зону', 'зоны', 'зон')}: ${esc(m.zones.join(', '))}</p>
+        <p class="demo">демо: <button data-meter="${esc(m.id)}" data-bar="1.2">уронить до 1,2 бар</button> · <button data-meter="${esc(m.id)}" data-bar="${m.normal_bar}">вернуть норму</button></p></li>`;
+    }).join('');
+  }
+
+  $('mList').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-meter]');
+    if (!b) return;
+    b.disabled = true;
+    await post({ action: 'reading', meter: b.dataset.meter, bar: +b.dataset.bar });
+    loadMeters(); load();
+  });
+
+  const call = { kind: 'no_water' };
+  function drawCall() {
+    const zone = $('qZone').value;
+    $('qKind').innerHTML = ['no_water', 'low_pressure', 'dirty_water', 'leak', 'other'].map(k => chip(KIND[k][0], k === call.kind, `data-q="${k}"`)).join('');
+    $('qZone').innerHTML = '<option value="">Зона</option>' + Object.entries(zonesByDistrict).map(([d, zs]) =>
+      `<optgroup label="${esc(d)}">${zs.map(z => `<option>${esc(z)}</option>`).join('')}</optgroup>`).join('');
+    $('qZone').value = zone;
+  }
+  $('qKind').addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (b) { call.kind = b.dataset.q; drawCall(); } });
+  $('vCall').addEventListener('submit', async e => {
+    e.preventDefault();
+    const body = await post({ action: 'call', kind: call.kind, code: $('qZone').value, note: $('qNote').value });
+    if (!body) return;
+    $('qDone').textContent = body.error || 'Заявка в списке, теперь отправьте бригаду';
+    $('qDone').hidden = false;
+    if (!body.error) { $('qNote').value = ''; load(); }
+  });
+
+  function logout(msg) {
+    localStorage.removeItem('ops-pin'); pin = null;
+    $('desk').hidden = true; $('login').hidden = false;
+    $('pinErr').textContent = msg; $('pinErr').hidden = !msg;
+  }
+
+  $('pinForm').addEventListener('submit', e => {
+    e.preventDefault();
+    pin = $('pin').value.trim();
+    if (!/^\d{6}$/.test(pin)) { $('pinErr').textContent = 'PIN из 6 цифр'; $('pinErr').hidden = false; return; }
+    localStorage.setItem('ops-pin', pin);
+    start();
+  });
+
+  const TEMPLATES = {
+    'Плановое отключение': 'Меняем задвижку на магистрали. Наберите запас воды заранее. Когда вода пойдёт, бот напишет.',
+    'Вода по новому графику': 'Вода будет подаваться с 06:00 до 09:00 и с 18:00 до 22:00.',
+    'Слабый напор ожидается': 'На верхних этажах напора может не хватать. Наберите запас до 18:00.',
+    'Кипятите воду': 'После ремонта трубы вода может быть грязной. Кипятите воду для питья и готовки, пока проба не будет в норме.',
+    'Другое': '',
+  };
+  const midnight = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  const TODAY = midnight(new Date());
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const notice = { kind: 'Плановое отключение', districts: new Set(), zones: new Set(), start: TODAY, end: addDays(TODAY, 1), picking: false, month: new Date(TODAY.getFullYear(), TODAY.getMonth(), 1) };
+  const TOUCH = { 'Плановое отключение': 'здесь отключат воду', 'Кипятите воду': 'воду здесь нужно кипятить', 'Слабый напор ожидается': 'здесь будет слабый напор', 'Вода по новому графику': 'здесь меняется график воды' };
+  let zonesByDistrict = {};
+
+  const chip = (label, on, attrs = '') => `<button type="button" aria-pressed="${on}" ${attrs}>${esc(label)}</button>`;
+
+  function target() {
+    const zones = [...notice.zones].filter(z => !notice.districts.has(zoneDistrict(z)));
+    const parts = [...notice.districts, ...zones];
+    if (!parts.length) return 'Весь Душанбе';
+    return parts.length > 3 ? `${parts.slice(0, 2).join(', ')} и ещё ${parts.length - 2}` : parts.join(', ').replace(/, ([^,]+)$/, ' и $1');
+  }
+  const zoneDistrict = code => Object.keys(zonesByDistrict).find(d => zonesByDistrict[d].includes(code));
+
+  function times() {
+    const at = (day, hhmm) => { const [h, m] = (hhmm || '00:00').split(':').map(Number); const x = new Date(day); x.setHours(h, m); return x; };
+    return { from: at(notice.start, $('nFrom').value), to: at(notice.end || notice.start, $('nTo').value) };
+  }
+
+  function duration(ms) {
+    const min = Math.round(ms / 6e4), d = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
+    return [d && `${d} ${plural(d, 'день', 'дня', 'дней')}`, h && `${h} ${plural(h, 'час', 'часа', 'часов')}`, m && `${m} мин`].filter(Boolean).join(' ');
+  }
+
+  function span(from, to) {
+    const day = d => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+    const t = d => d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    return day(from) === day(to) ? `${day(from)}, с ${t(from)} до ${t(to)}` : `с ${day(from)} ${t(from)} до ${day(to)} ${t(to)}`;
+  }
+
+  function drawCalendar() {
+    const first = notice.month, shift = (first.getDay() + 6) % 7;
+    $('nMonth').textContent = first.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+    const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const end = notice.end || notice.start;
+    $('nCal').innerHTML = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(w => `<span class="wd">${w}</span>`).join('') + '<span></span>'.repeat(shift) +
+      Array.from({ length: days }, (_, i) => {
+        const d = new Date(first.getFullYear(), first.getMonth(), i + 1), t = d.getTime();
+        const cls = [t === notice.start.getTime() || t === end.getTime() ? 'edge' : t > notice.start && t < end ? 'in' : '', t === TODAY.getTime() ? 'today' : ''].join(' ');
+        return `<button type="button" class="${cls}" data-date="${t}" ${d < TODAY ? 'disabled' : ''}>${i + 1}</button>`;
+      }).join('');
+    $('nCalHint').textContent = notice.picking ? 'Теперь нажмите день, когда закончат' : 'Нажмите день начала, потом день окончания';
+  }
+
+  function drawNotice() {
+    $('nKind').innerHTML = Object.keys(TEMPLATES).map(k => chip(k, k === notice.kind, `data-k="${esc(k)}"`)).join('');
+    $('nDistricts').innerHTML = chip('Весь Душанбе', !notice.districts.size && !notice.zones.size, 'data-all') +
+      Object.keys(zonesByDistrict).map(d => chip(d, notice.districts.has(d), `data-d="${esc(d)}"`)).join('');
+    const open = Object.keys(zonesByDistrict).filter(d => notice.districts.has(d) || [...notice.zones].some(z => zoneDistrict(z) === d));
+    $('nMore').hidden = !open.length || !$('nZones').hidden;
+    $('nZones').innerHTML = open.map(d => `<h3>${esc(d)}: только эти зоны</h3><div class="chips zones">${zonesByDistrict[d].map(z => chip(z, notice.zones.has(z), `data-z="${esc(z)}"`)).join('')}</div>`).join('');
+    $('nWhereNote').textContent = target();
+    $('nOwn').hidden = notice.kind !== 'Другое';
+    drawCalendar();
+    preview();
+  }
+
+  const title = () => notice.kind === 'Другое' ? $('nOwn').value.trim() : notice.kind;
+
+  // the same text the ops function sends, shown for the first zone on the list
+  function preview() {
+    const { from, to } = times();
+    const ok = to > from;
+    $('nSpan').innerHTML = ok ? `${esc(span(from, to))}, <b>${duration(to - from)}</b>` : 'Конец раньше начала: поправьте день или время';
+    $('nSend').disabled = !ok || !title() || !$('nText').value.trim();
+    const place = [...notice.zones][0] || Object.values(zonesByDistrict).flat().find(z => notice.districts.has(zoneDistrict(z))) || '102 мкр';
+    const touch = TOUCH[notice.kind] || '';
+    const day = d => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }), t = d => d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const range = day(from) === day(to) ? `${day(from)}, ${t(from)}–${t(to)}` : `с ${day(from)}, ${t(from)}\nдо ${day(to)}, ${t(to)}`;
+    const zones = notice.districts.size || notice.zones.size
+      ? Object.entries(zonesByDistrict).map(([d, codes]) => [d, codes.filter(z => notice.districts.has(d) || notice.zones.has(z))]).filter(([, c]) => c.length)
+          .map(([d, c]) => `<b>${esc(d)}:</b> ${esc(c.join(', '))}`).join('\n')
+      : '<b>Весь Душанбе</b>';
+    const when = range.replace('\n', ' ');
+    $('nPreview').innerHTML = [`<b>${esc(title() || 'Заголовок')}</b>`, `<b>Когда</b>\n${range}\n${duration(to - from)}`, `<b>Адреса</b>\n${zones}`, esc($('nText').value)].join('\n\n');
+    $('nPersonalCap').textContent = `2. Ответом на него тем, чей адрес в списке. Пример для жителя ${place}:`;
+    $('nPersonal').innerHTML = `<b>Ваш адрес в этом списке: ${esc(place)}</b>\n${esc(touch ? touch[0].toUpperCase() + touch.slice(1) : 'Это касается вас')}, ${esc(when)}.`;
+  }
+
+  $('vNotice').addEventListener('click', e => {
+    const b = e.target.closest('button[type=button]');
+    if (!b) return;
+    if (b.dataset.k) { notice.kind = b.dataset.k; $('nText').value = TEMPLATES[notice.kind]; }
+    if ('all' in b.dataset) { notice.districts.clear(); notice.zones.clear(); $('nZones').hidden = true; }
+    if (b.dataset.d) {
+      const d = b.dataset.d, on = !notice.districts.has(d);
+      on ? notice.districts.add(d) : notice.districts.delete(d);
+      zonesByDistrict[d].forEach(z => notice.zones.delete(z));
+    }
+    if (b.dataset.z) {
+      // picking single zones narrows a whole district down to just those zones
+      const z = b.dataset.z, d = zoneDistrict(z);
+      notice.districts.delete(d);
+      notice.zones.has(z) ? notice.zones.delete(z) : notice.zones.add(z);
+    }
+    if (b.dataset.month) notice.month = new Date(notice.month.getFullYear(), notice.month.getMonth() + +b.dataset.month, 1);
+    if (b.dataset.date) {
+      // first tap sets the start, the second the end; a tap before the start begins again
+      const d = new Date(+b.dataset.date);
+      if (notice.picking && d >= notice.start) { notice.end = d; notice.picking = false; }
+      else { notice.start = d; notice.end = null; notice.picking = true; }
+    }
+    if (b.id === 'nMore') $('nZones').hidden = false;
+    drawNotice();
+  });
+  for (const id of ['nText', 'nOwn', 'nFrom', 'nTo']) $(id).oninput = preview;
+
+  async function loadZones() {
+    const zones = await fetch(OPS + '?zones').then(r => r.json()).catch(() => []);
+    zonesByDistrict = {};
+    zones.filter(z => z.district !== 'Кулоб').forEach(z => (zonesByDistrict[z.district] ||= []).push(z.code));
+    drawNotice();
+    drawCall();
+  }
+
+  $('vNotice').addEventListener('submit', async e => {
+    e.preventDefault();
+    const { from, to } = times();
+    const zones = [...notice.zones].filter(z => !notice.districts.has(zoneDistrict(z)));
+    $('nSend').disabled = true;
+    const res = await fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin },
+      body: JSON.stringify({ action: 'announce', title: title(), touch: TOUCH[notice.kind] || '', body: $('nText').value, starts_at: from.toISOString(), ends_at: to.toISOString(),
+        districts: [...notice.districts], codes: zones, label: target() }) }).catch(() => null);
+    const body = res ? await res.json().catch(() => ({})) : { error: 'Нет связи с сервером, нажмите ещё раз' };
+    $('nSend').disabled = false;
+    if (res?.status === 401) return logout('PIN больше не подходит, введите новый');
+    $('nSent').textContent = body.error || `Отправлено: ${body.label}. Бот написал ${body.notified} ${plural(body.notified, 'жителю', 'жителям', 'жителям')}, на карте объявление уже видно.`;
+    $('nSent').hidden = false;
+    loadNotices();
+  });
+
+  document.querySelector('.tabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+    $('vList').hidden = b.dataset.v !== 'list'; $('vCrews').hidden = b.dataset.v !== 'crews';
+    $('vNotice').hidden = $('vNotices').hidden = b.dataset.v !== 'notice';
+    if (b.dataset.v === 'crews') { loadCrews(); loadMeters(); }
+  });
+
+  function start() { $('login').hidden = true; $('desk').hidden = false; loadCrews(); load(); $('nText').value = TEMPLATES[notice.kind]; loadZones(); }
+  if (pin) start();
+  setInterval(() => { if (pin && !document.hidden) load(); }, POLL_MS);
+</script>
+</body>
+</html>

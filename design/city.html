@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Об ҳаст? · Душанбе</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="network.js"></script>
+<script src="branches.js"></script>
+<script src="i18n.js"></script>
+<script src="villages.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #0F1C1F; --ink2: #47565A; --ink3: #7B898C; --paper: #F3F6F6; --water: #0A7F97; --dry: #D23A2A; --weak: #C9820A; --line: rgba(15, 28, 31, .12); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  .intro { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: start; padding: 0 12vw; background: var(--paper); cursor: pointer; transition: opacity .5s ease, visibility 0s .5s; }
+  .intro.gone { opacity: 0; visibility: hidden; }
+  .intro h1 { font-size: clamp(64px, 11vw, 168px); font-weight: 600; line-height: .95; letter-spacing: -.03em; }
+  .intro h1 span { display: inline-block; opacity: 0; transform: translateY(.35em); transition: opacity .5s ease, transform .6s cubic-bezier(.2, .7, .2, 1); }
+  .intro h1 span:nth-child(2) { transition-delay: .12s; }
+  .intro h1 .q { color: var(--water); transition-delay: .3s; }
+  .intro .line { display: block; width: min(560px, 60vw); height: 3px; margin-top: 22px; background: var(--water); transform: scaleX(0); transform-origin: left; transition: transform .9s cubic-bezier(.6, 0, .2, 1) .5s; }
+  .intro p { margin-top: 18px; max-width: 30em; font-size: 18px; color: var(--ink2); opacity: 0; transition: opacity .5s ease .9s; }
+  .intro.on h1 span { opacity: 1; transform: none; }
+  .intro.on .line { transform: scaleX(1); }
+  .intro.on p { opacity: 1; }
+  .reached { position: fixed; z-index: 5; top: 22px; left: calc(440px + 24px); padding: 8px 12px; border-radius: 4px; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 1px var(--line); font-size: 15px; transition: opacity .4s ease; }
+  .reached b { color: var(--dry); font-weight: 600; }
+  .reached b.ok { color: var(--water); }
+  .reached.gone { opacity: 0; }
+  .reached[hidden] { display: none; }
+  .logo { display: inline-flex; align-items: center; gap: 8px; }
+  .logo .mark { width: 18px; height: 24px; }
+  .logo b { font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+  .logo #where { font-weight: 400; padding-left: 8px; border-left: 1px solid var(--line); color: var(--ink2); }
+  .mark .level { animation: wave 3.2s linear infinite; }
+  @keyframes wave { to { transform: translateX(12px); } }
+  .intro .mark.big { width: clamp(48px, 6vw, 84px); height: auto; margin-bottom: 18px; opacity: 0; transform: translateY(12px); transition: opacity .5s ease, transform .6s cubic-bezier(.2, .7, .2, 1); }
+  .intro .mark.big .level { transform: translateY(14px); transition: transform 1.4s cubic-bezier(.3, .6, .2, 1) .3s; animation: none; }
+  .intro.on .mark.big { opacity: 1; transform: none; }
+  .intro.on .mark.big .level { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .mark .level { animation: none; } }
+  .tabrow { position: relative; }
+  .tabrow .langs { position: absolute; right: 0; top: 50%; transform: translateY(-60%); z-index: 1; }
+  .logo b { white-space: nowrap; }
+  .langs { position: relative; display: inline-flex; padding: 2px; border-radius: 13px; background: rgba(15, 28, 31, .06); }
+  .langs button { position: relative; z-index: 1; width: 32px; height: 22px; border: 0; background: none; font: 600 11px/1 "Golos Text", sans-serif; letter-spacing: .02em; color: var(--ink3); cursor: pointer; transition: color .2s ease; }
+  .langs button[aria-pressed="true"] { color: #fff; }
+  .langs .pill { position: absolute; top: 2px; left: 2px; width: 32px; height: 22px; border-radius: 11px; background: var(--water); transition: transform .45s cubic-bezier(.3, .7, .2, 1); }
+  aside { position: relative; }
+  /* the language change: the switch bursts like a pipe, a wave of water runs over the whole screen
+     from it, and every word it reaches is washed into the new language */
+  .burst { position: fixed; inset: 0; z-index: 60; pointer-events: none; width: 100vw; height: 100vh; }
+  .langs.strain { animation: strain .22s linear; }
+  @keyframes strain { 25% { transform: translate(1px, -1px); } 50% { transform: translate(-1px, 1px); } 75% { transform: translate(1px, 1px); } }
+  .washing { transition: opacity .16s ease-in, filter .16s ease-in; }
+  .washing.out { opacity: 0; filter: blur(3px); }
+  body { overflow: hidden; font: 14px/1.4 "Golos Text", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums;
+    display: grid; grid-template-columns: 440px 1fr; grid-template-rows: 1fr auto auto; background: var(--paper); }
+  button { font: inherit; cursor: pointer; color: inherit; }
+
+  aside { grid-row: 1 / -1; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--line); padding: 18px 24px 28px; }
+  #map { position: relative; }
+  .brand { font-weight: 600; color: var(--ink2); display: flex; justify-content: space-between; align-items: center; }
+  .modes { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 14px; border-bottom: 1px solid var(--line); }
+  .modes button { background: none; border: 0; padding: 0 0 9px; color: var(--ink3); font-weight: 500; font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .12s; }
+  .modes button:hover { color: var(--ink); }
+  .modes button[aria-selected="true"] { color: var(--ink); border-color: var(--ink); }
+  .areas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .areas[hidden], .incidents[hidden], .kinds[hidden] { display: none; }
+  .areas button { height: 30px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--line); background: #fff; font-size: 13px; transition: background-color .12s, color .12s; }
+  .areas button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .kinds button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 15px; background: #fff; font-size: 13px; color: var(--ink2); cursor: pointer; }
+  .kinds small { color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .kinds button[aria-pressed="true"] small { color: inherit; }
+  .kinds button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .kinds i { width: 8px; height: 8px; border-radius: 50%; }
+  .incidents { position: relative; }
+  .incidents.below { mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }
+  .scroll-hint { margin-top: 6px; font-size: 12px; color: var(--ink3); text-align: center; }
+  .scroll-hint[hidden] { display: none; }
+  .unfold { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--water); font: inherit; font-weight: 500; cursor: pointer; }
+  .incidents button.waiting { opacity: .25; }
+  .incidents button.landed { animation: land .5s cubic-bezier(.2, .7, .2, 1); }
+  @keyframes land { from { opacity: .25; transform: translateX(-8px); background: rgba(10, 127, 151, .1); } to { opacity: 1; transform: none; background: none; } }
+  .incidents button.more { display: block; color: var(--water); font-weight: 500; text-align: center; }
+  .incidents { margin-top: 8px; max-height: 42vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  .incidents button.group i { box-shadow: 0 0 0 3px #fff, 0 0 0 4px currentColor; }
+  .incidents button.group em { display: block; font-style: normal; font-size: 12px; color: var(--ink2); }
+  .incidents button { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: baseline; width: 100%; padding: 9px 12px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; transition: background-color .12s; }
+  .incidents button:first-child { border-top: 0; }
+  .incidents button:hover { background: rgba(15, 28, 31, .03); }
+  .incidents button[aria-current="true"] { background: rgba(10, 127, 151, .08); }
+  .incidents i { width: 8px; height: 8px; border-radius: 50%; align-self: center; }
+  .incidents b { font-weight: 600; }
+  .incidents small { color: var(--ink3); font-size: 12px; }
+  .incidents p { padding: 10px 12px; color: var(--ink2); }
+  #map.far .tag.use { display: none; }
+  .hover { position: absolute; z-index: 2; pointer-events: none; transform: translate(14px, 14px); white-space: nowrap; background: #fff; padding: 6px 10px; border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgba(15, 28, 31, .12); font-size: 13px; }
+  .hover b { font-weight: 600; }
+  .legend { position: absolute; left: 12px; bottom: 12px; z-index: 1; display: grid; gap: 4px; padding: 8px 10px; border-radius: 4px; background: rgba(255, 255, 255, .92);
+    box-shadow: 0 0 0 1px var(--line); font-size: 12px; color: var(--ink2); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  body.night .legend { background: rgba(12, 23, 25, .9); color: #B9C7CA; }
+  #map.rural .legend { display: none; }
+  .hover small { display: block; color: var(--ink3); font-size: 12px; }
+  .mapback { position: absolute; top: 12px; left: 12px; z-index: 2; height: 34px; padding: 0 12px; border: 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 500; }
+  .mapback kbd { margin-left: 8px; font: 11px/1 "Golos Text", sans-serif; color: #B9C3C5; }
+  .hover[hidden], .mapback[hidden] { display: none; }
+  .up { margin-top: 16px; padding: 0; border: 0; background: none; color: var(--water); font-weight: 500; }
+  .up:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .up[hidden] { display: none; }
+  .say { margin-top: 18px; font-size: 23px; line-height: 1.22; font-weight: 500; }
+  .say b { font-weight: 500; color: var(--dry); }
+  .say b.ok { color: var(--water); }
+  .say b.warn { color: #8F5E06; }
+  .say b.plain { color: var(--ink); font-weight: 600; }
+  .why { margin-top: 10px; color: var(--ink2); font-size: 15px; }
+
+  .acts { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts button { min-height: 40px; padding: 8px 12px; border-radius: 4px; border: 1px solid var(--line); background: #fff; text-align: left; font-weight: 500; transition: background-color .12s, border-color .12s; }
+  .acts button:hover:not(:disabled) { border-color: rgba(15, 28, 31, .35); }
+  .acts button.main { grid-column: 1 / -1; border: 0; background: var(--dry); color: #fff; text-align: center; min-height: 44px; }
+  .acts button.main.ok { background: var(--water); }
+  .acts button.main.ink { background: var(--ink); }
+  .acts button:disabled { color: var(--ink3); cursor: default; }
+  .acts button.main:disabled { background: #B9C3C5; color: #fff; }
+
+  .tg { margin-top: 14px; }
+  .tg[hidden] { display: none; }
+  .tg .who { font-size: 12px; color: var(--ink3); }
+  .tg .bubble { margin-top: 4px; background: #fff; border-radius: 12px 12px 12px 4px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--line); }
+
+  h2 { margin-top: 26px; font-size: 13px; font-weight: 600; color: var(--ink2); display: flex; justify-content: space-between; }
+  h2 small { font-weight: 400; color: var(--ink3); font-size: 12px; }
+  .rows { margin-top: 6px; }
+  .sent { list-style: none; padding: 0; margin-top: 6px; }
+  .sent button { display: grid; grid-template-columns: 44px 1fr 40px; gap: 10px; align-items: center; width: 100%; padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .sent li:first-child button { border-top: 0; }
+  .sent button:hover span { color: var(--water); }
+  .sent time { color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .sent span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sent img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; }
+  .more { margin-top: 4px; padding: 4px 0; border: 0; background: none; font: inherit; color: var(--water); cursor: pointer; }
+  .worklog { list-style: none; padding: 0; margin-top: 6px; }
+  .worklog li { display: grid; grid-template-columns: 44px 1fr; gap: 0 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .worklog li:first-child { border-top: 0; }
+  .worklog time { color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .worklog a { grid-column: 2; margin-top: 6px; }
+  .worklog img { display: block; width: 100%; max-height: 180px; object-fit: cover; border-radius: 4px; }
+  .rows > div { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); align-items: baseline; }
+  .rows > div:first-child { border-top: 0; }
+  .rows span:last-child { font-weight: 500; text-align: right; }
+  .rows .bad { color: var(--dry); }
+  .rows .warn { color: #8F5E06; }
+  .rows .good { color: var(--water); }
+  .log > div { grid-template-columns: 44px 1fr; color: var(--ink2); }
+  details.kpis { margin-top: 26px; }
+  details.kpis summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink2); }
+  details.kpis summary small { display: block; font-weight: 400; color: var(--ink3); font-size: 12px; margin-left: 14px; }
+  .kpi .kn { display: inline-block; width: 22px; color: var(--ink3); }
+  .kpi span:last-child:not([class]) { color: var(--ink3); font-weight: 400; }
+  .log > div span:first-child { color: var(--ink3); }
+  .log > div span:last-child { font-weight: 400; text-align: left; }
+  .log > div.new span:last-child { color: var(--ink); font-weight: 500; }
+  .rank > div { grid-template-columns: 124px 1fr 64px; cursor: pointer; }
+  .rank > div > :last-child { white-space: nowrap; }
+  .rank > div:hover span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+  .rank > div.on span:first-child { font-weight: 600; }
+  .rank i { display: block; height: 6px; border-radius: 1px; background: #9CCAD3; align-self: center; }
+  .rank > div.on i { background: var(--water); }
+  .rank i.bad { background: var(--dry); }
+  .rank .mark { position: relative; }
+  .rank .mark::after { content: ""; position: absolute; left: var(--at); top: -4px; bottom: -4px; width: 1px; background: var(--ink); }
+
+  .tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; text-align: center; font-weight: 600;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff, 0 0 8px #fff; z-index: 1; }
+  .tag small { display: block; font-weight: 500; font-size: 12px; color: var(--ink2); }
+  .tag.dry { color: var(--dry); font-size: 16px; }
+  .tag.weak { color: #8F5E06; font-size: 15px; }
+  .tag.node { font-size: 13px; }
+  .tag.ok { color: var(--water); }
+  .tag.use { font-size: 14px; color: var(--ink); }
+  .tag.use small { font-size: 11px; }
+  .tag[hidden], #map.rural .tag { display: none; }
+  #map.popped .tag { opacity: .15; }
+  .tag { transition: opacity .15s; }
+  .maplibregl-popup { z-index: 3; }
+  body.night .tag { text-shadow: 0 0 3px #0C1719, 0 0 6px #0C1719, 0 0 8px #0C1719; color: #DCE7E9; }
+  body.night .tag small { color: #8FA3A8; }
+  body.night .tag.dry { color: #FF7A66; }
+
+  .crew { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--ink); color: #fff; z-index: 2;
+    display: none; place-items: center; font-size: 10px; font-weight: 600; box-shadow: 0 0 0 3px #fff; pointer-events: none; }
+  .crew.on { display: grid; }
+
+  .bar { grid-column: 2; min-width: 0; border-top: 1px solid var(--line); padding: 12px 24px 14px; min-height: 92px; }
+  .bar[hidden], body.nobar .bar { display: none; }
+  .day { display: grid; grid-template-columns: 44px 76px 1fr; gap: 16px; align-items: center; }
+  .play { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; }
+  .clock { font-size: 22px; font-weight: 500; }
+  .clock small { display: block; font-size: 12px; font-weight: 400; color: var(--ink3); }
+  .track { position: relative; height: 52px; }
+  .track .h { position: absolute; top: 0; font-size: 11px; color: var(--ink3); transform: translateX(-50%); }
+  .track .row { position: absolute; left: 0; right: 0; height: 6px; background: rgba(15, 28, 31, .06); }
+  .track .r1 { top: 17px; } .track .r2 { top: 27px; }
+  .track .seg { position: absolute; top: 0; bottom: 0; }
+  .track .k { position: absolute; top: 37px; font-size: 11px; color: var(--ink3); }
+  .track .k i { display: inline-block; width: 12px; height: 6px; margin-right: 5px; vertical-align: middle; }
+  .track input { position: absolute; left: -8px; top: 10px; width: calc(100% + 16px); height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; }
+  .track input::-webkit-slider-runnable-track { height: 26px; background: transparent; }
+  .track input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; background: transparent; box-shadow: inset 9px 0 0 -7px var(--ink); }
+  .track input:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+
+  .split { display: grid; grid-template-columns: 240px 1fr; gap: 24px; align-items: center; }
+  .split h3 { font-size: 15px; font-weight: 600; }
+  .split p { font-size: 13px; color: var(--ink2); }
+  .curve { width: 100%; height: 64px; display: block; overflow: visible; }
+  .stack { display: flex; height: 26px; border-radius: 3px; overflow: hidden; }
+  .stack span { display: flex; align-items: center; padding: 0 8px; font-size: 12px; font-weight: 500; color: #fff; white-space: nowrap; overflow: hidden; }
+  .keys { display: flex; gap: 24px; margin-top: 8px; font-size: 12px; color: var(--ink2); }
+  .keys b { display: block; font-weight: 600; color: var(--ink); font-size: 15px; }
+  .src { margin-top: 28px; font-size: 11px; color: var(--ink3); }
+
+  .maplibregl-popup-content { font: 14px/1.4 "Golos Text", sans-serif; padding: 12px 14px; border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(15, 28, 31, .14); }
+  .maplibregl-popup-content h4 { font-size: 15px; font-weight: 600; }
+  .maplibregl-popup-content dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 6px; }
+  .maplibregl-popup-content dt { color: var(--ink3); }
+  .maplibregl-popup-content img.said { display: block; margin-top: 8px; width: 250px; max-height: 220px; object-fit: cover; border-radius: 4px; }
+  .maplibregl-popup-content p { margin-top: 8px; color: var(--ink2); max-width: 250px; }
+  .maplibregl-ctrl-attrib { font-size: 10px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="intro" id="intro" role="presentation">
+  <svg class="mark big" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="dropBig"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#dropBig)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  <h1 aria-label="Об ҳаст?"><span>Об</span> <span>ҳаст</span><span class="q">?</span></h1>
+  <i class="line"></i>
+  <p>Где в Душанбе есть вода, а где её нет. Прямо сейчас, по каждому кварталу.</p>
+</div>
+<p class="reached" id="reached" hidden></p>
+<aside>
+  <div class="brand"><span class="logo"><svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="drop"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#drop)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Об ҳаст?</b><span id="where">Душанбе</span></span><span>вт 16 декабря</span></div>
+  <div class="tabrow"><span class="langs" id="langs" role="group" aria-label="Язык" translate="no"><i class="pill"></i><button data-l="tg">ТҶ</button><button data-l="ru">РУ</button><button data-l="en">EN</button></span>
+  <nav class="modes" role="tablist">
+    <button role="tab" data-tab="now" aria-selected="true">Сейчас</button>
+    <button role="tab" data-tab="money" aria-selected="false">Вода и деньги</button>
+    <button role="tab" data-tab="rural" aria-selected="false">Кишлаки</button>
+  </nav></div>
+  <div class="areas" id="areas"></div>
+  <div class="kinds" id="kinds"></div>
+  <div class="incidents" id="incidents"></div>
+  <p class="scroll-hint" id="scrollHint" hidden></p>
+  <button class="up" id="up" hidden></button>
+  <p class="say" id="say"></p>
+  <p class="why" id="why"></p>
+  <div class="acts" id="acts"></div>
+  <div class="tg" id="tg" hidden><div class="who" id="tgWho"></div><div class="bubble" id="tgText"></div></div>
+  <div id="detail"></div>
+  <p class="src">Кварталы, улицы и бассейн самотечной станции из OpenStreetMap. Трубы проложены по улицам моделью: схема сети Водоканала закрыта. Цифры по кварталам демо. Тариф для населения 1,93 + 0,67 = 2,60 сомони за м³ и перечень КПЭ с okd.tj. Четыре водозабора на 557 тыс. м³ в сутки (диссертация ТТУ). Сингапур 142 л на человека (PUB, 2024).</p>
+</aside>
+
+<div id="map"></div>
+
+<section class="bar" id="barOutage">
+  <div class="day">
+    <button class="play" id="play" aria-label="Проиграть утро">▶</button>
+    <div class="clock" id="clock"></div>
+    <div class="track">
+      <span class="h" style="left:0">00</span><span class="h" style="left:25%">06</span><span class="h" style="left:50%">12</span><span class="h" style="left:75%">18</span><span class="h" style="left:100%">24</span>
+      <div class="row r1"><span class="seg" style="left:25%;width:12.5%;background:#C5CED0"></span><span class="seg" style="left:75%;width:16.7%;background:#C5CED0"></span></div>
+      <div class="row r2"><span class="seg" id="fact" style="left:25%;width:0;background:var(--water)"></span></div>
+      <span class="k" style="left:0"><i style="background:#C5CED0"></i>вода по графику</span><span class="k" style="left:120px"><i style="background:var(--water)"></i>вода была на самом деле</span>
+      <input type="range" id="t" min="0" max="1439" step="1" value="520" aria-label="Время суток">
+    </div>
+  </div>
+</section>
+<section class="bar" id="barUse" hidden>
+  <div class="split"><div><h3 id="curveTitle"></h3><p id="curveText"></p></div><svg class="curve" id="curve" viewBox="0 0 1000 64" preserveAspectRatio="none"></svg></div>
+</section>
+<section class="bar" id="barLoss" hidden>
+  <div class="split"><div><h3>Куда уходит вода за сутки</h3><p>Из каждых 100 кубометров, поданных станцией</p></div><div><div class="stack" id="stack"></div><div class="keys" id="keys"></div></div></div>
+</section>
+
+<div class="crew" id="crew">Б-3</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  I18N.start();
+  const LANG_ORDER = ['tg', 'ru', 'en'], WASH_FADE_MS = 160;
+  // every element with its own text that is on screen, with its centre
+  function lines() {
+    const out = [], seen = new Set();
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+    for (let n; (n = walk.nextNode());) {
+      const el = n.parentElement;
+      if (seen.has(el) || ['SCRIPT', 'STYLE'].includes(el.nodeName) || el.closest('[translate=no], [hidden], .intro')) continue;
+      seen.add(el);
+      const r = el.getBoundingClientRect();
+      if (r.height && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth) out.push([r.left + r.width / 2, r.top + r.height / 2, el]);
+    }
+    return out;
+  }
+
+  // The burst: droplets fly out of the switch, then a ring of water with a ragged front rolls over the
+  // screen. Words wash into the new language as the front passes them; the map's own labels switch
+  // when the water reaches the middle of the map.
+  const BURST = { ms: 1300, band: 190, drops: 110, gravity: 2200, ink: [10, 127, 151] };
+  function burst(origin, next, done) {
+    const cv = $('burst'), dpr = devicePixelRatio || 1, g = cv.getContext('2d');
+    cv.hidden = false; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; g.scale(dpr, dpr);
+    const [ox, oy] = origin, far = Math.max(...[[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].map(([x, y]) => Math.hypot(x - ox, y - oy))) + BURST.band;
+    const rect = $('map').getBoundingClientRect(), mapAt = Math.hypot(rect.left + rect.width / 2 - ox, rect.top + rect.height / 2 - oy);
+    const pending = lines().map(([x, y, el]) => [Math.hypot(x - ox, y - oy), el]).sort((a, b) => a[0] - b[0]);
+    const drops = Array.from({ length: BURST.drops }, () => {
+      const a = -Math.PI / 2 + (Math.random() - .5) * 2.6, v = 300 + Math.random() * 900;
+      return { x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1.5 + Math.random() * 3.5, life: .6 + Math.random() * .6, age: 0 };
+    });
+    const seeds = Array.from({ length: 5 }, () => [1 + Math.floor(Math.random() * 6), Math.random() * 6.28, 4 + Math.random() * 10]);
+    const wobble = (a, t) => seeds.reduce((s, [k, ph, amp]) => s + Math.sin(a * k * 3 + ph + t * 6) * amp, 0);
+    const [R0, G0, B0] = BURST.ink, ease = k => 1 - (1 - k) ** 2.2;
+    let reach = 0, mapDone = false, last = performance.now();
+    I18N.during = node => {
+      const el = node.nodeType === 3 ? node.parentElement : node, r = el?.getBoundingClientRect();
+      return r && Math.hypot(r.left + r.width / 2 - ox, r.top + r.height / 2 - oy) <= reach ? next : null;
+    };
+    const wash = el => {
+      el.classList.add('washing', 'out');
+      setTimeout(() => { I18N.apply(el, next); el.classList.remove('out'); setTimeout(() => el.classList.remove('washing'), WASH_FADE_MS); }, WASH_FADE_MS);
+    };
+    const t0 = last;
+    const frame = now => {
+      const t = (now - t0) / 1000, dt = Math.min((now - last) / 1000, .05), k = Math.min((now - t0) / BURST.ms, 1);
+      last = now;
+      reach = far * ease(k);
+      g.clearRect(0, 0, innerWidth, innerHeight);
+      // the wave: a band between the front and a softer tail, its edges wobbling
+      const inner = Math.max(0, reach - BURST.band), fade = 1 - Math.max(0, (k - .75) / .25);
+      const grad = g.createRadialGradient(ox, oy, inner, ox, oy, Math.max(reach, 1));
+      grad.addColorStop(0, `rgba(${R0},${G0},${B0},0)`);
+      grad.addColorStop(.75, `rgba(${R0},${G0},${B0},${.28 * fade})`);
+      grad.addColorStop(1, `rgba(${R0},${G0},${B0},${.62 * fade})`);
+      g.beginPath();
+      for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, r = reach + wobble(a, t); g[i ? 'lineTo' : 'moveTo'](ox + Math.cos(a) * r, oy + Math.sin(a) * r); }
+      for (let i = 120; i >= 0; i--) { const a = i / 120 * Math.PI * 2, r = Math.max(0, inner + wobble(a + 1, t) * .6); g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); }
+      g.fillStyle = grad; g.fill('evenodd');
+      g.beginPath();
+      for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, r = reach + wobble(a, t); g[i ? 'lineTo' : 'moveTo'](ox + Math.cos(a) * r, oy + Math.sin(a) * r); }
+      g.strokeStyle = `rgba(255,255,255,${.75 * fade})`; g.lineWidth = 2; g.stroke();
+      // spray thrown off the front
+      if (k < .8) for (let i = 0; i < 5; i++) {
+        const a = Math.random() * Math.PI * 2, r = reach + wobble(a, t), v = 150 + Math.random() * 350;
+        drops.push({ x: ox + Math.cos(a) * r, y: oy + Math.sin(a) * r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 200, r: 1 + Math.random() * 2.5, life: .35 + Math.random() * .3, age: 0 });
+      }
+      for (const d of drops) {
+        if (d.age > d.life) continue;
+        d.age += dt; d.vy += BURST.gravity * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+        g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        g.fillStyle = `rgba(${R0},${G0},${B0},${.9 * (1 - d.age / d.life)})`; g.fill();
+      }
+      while (pending.length && pending[0][0] <= reach - 20) wash(pending.shift()[1]);
+      if (!mapDone && reach >= mapAt) { mapDone = true; mapLang(next); }
+      if (k < 1) return requestAnimationFrame(frame);
+      pending.forEach(([, el]) => I18N.apply(el, next));
+      g.clearRect(0, 0, innerWidth, innerHeight); cv.hidden = true; g.setTransform(1, 0, 0, 1, 0, 0);
+      I18N.during = null;
+      done();
+    };
+    requestAnimationFrame(frame);
+  }
+
+  function drawLangs() {
+    $('langs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === I18N.lang));
+    $('langs').querySelector('.pill').style.transform = `translateX(${LANG_ORDER.indexOf(I18N.lang) * 32}px)`;
+  }
+  drawLangs();
+  $('langs').onclick = e => {
+    const next = e.target.closest('button')?.dataset.l;
+    if (!next || next === I18N.lang || !$('burst').hidden) return;
+    $('langs').querySelector('.pill').style.transform = `translateX(${LANG_ORDER.indexOf(next) * 32}px)`;
+    $('langs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === next));
+    if (still) { I18N.set(next); return mapLang(); }
+    // the page keeps the old language while the water runs; only what it has reached gets the new one
+    const btn = e.target.closest('button').getBoundingClientRect(), langs = $('langs');
+    langs.classList.remove('strain'); void langs.offsetWidth; langs.classList.add('strain');
+    setTimeout(() => burst([btn.left + btn.width / 2, btn.top + btn.height / 2], next, () => { I18N.set(next); mapLang(); }), 200);
+  };
+  const fmt = n => Math.round(n).toLocaleString('ru-RU');
+  const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
+  const fc = features => ({ type: 'FeatureCollection', features });
+  const TARIFF = 2.6;      // somoni per m3 for households: 1.93 water + 0.67 sewage, okd.tj
+  const SINGAPORE = 142;   // litres per person per day, PUB 2024
+  const LOSS_SHARE = .38;  // demo share of pumped water lost in the network
+  const CLOSED_AT = 352, NOW = 520, FIXED_AT = 542;
+  const LEAK = '91 мкр';
+
+  // demo numbers per neighbourhood, seeded so every reload shows the same city
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const D = NET.districts.map(d => {
+    const homes = Math.round(1400 + rnd() * 2600);
+    return { ...d, homes, people: Math.round(homes * (4.4 + rnd() * 1.4)),
+      lpd: Math.round(170 + rnd() * 120), metered: .15 + rnd() * .45, paid: .62 + rnd() * .22, nightRatio: .18 + rnd() * .12, hours: Math.round(9 + rnd() * 15) };
+  });
+  const byId = Object.fromEntries(D.map(d => [d.id, d]));
+  Object.assign(byId['92 мкр'], { lpd: 158, metered: .58 });
+  Object.assign(byId['104 мкр'], { lpd: 291, metered: .17 });
+  Object.assign(byId[LEAK], { lpd: 248, nightRatio: .94 });
+  const zonesHere = () => D.filter(d => !area || d.district === area);
+  const cityLpd = () => { const z = zonesHere(); return Math.round(z.reduce((s, d) => s + d.lpd * d.people, 0) / z.reduce((s, d) => s + d.people, 0)); };
+  const lowest = () => zonesHere().reduce((a, b) => a.lpd < b.lpd ? a : b);
+
+  const PIPES = NET.pipes.features;
+  const STREETS = PIPES.filter(f => f.properties.tier >= 4);
+  // features of a source in the order the water reaches them, for switching them on as it spreads
+  const byReach = list => list.map((f, id) => [f.properties.from, id]).sort((a, b) => a[0] - b[0]);
+  const WET = { segs: { order: byReach(NET.segments.features), upTo: 0 }, streets: { order: byReach(STREETS), upTo: 0 } };
+  function wetTo(source, level) {
+    const w = WET[source];
+    let n = w.order.findIndex(([from]) => from > level);
+    if (n < 0) n = w.order.length;
+    const [lo, hi, on] = n > w.upTo ? [w.upTo, n, true] : [n, w.upTo, false];
+    for (let k = lo; k < hi; k++) map.setFeatureState({ source, id: w.order[k][1] }, { wet: on });
+    w.upTo = n;
+  }
+  const DRY_PIPE = PIPES.find(f => f.properties.tier < 4 && f.properties.feeds.join() === '103 мкр,104 мкр,84 мкр');
+  const DRY = DRY_PIPE.properties.feeds;
+  const WEAK = ['М.С.А. Хамадони', 'Хуснообод'];
+  const VALVE = DRY_PIPE.geometry.coordinates[0];
+  const DRY_HOMES = DRY.reduce((s, id) => s + byId[id].homes, 0);
+  // "101, 102, 112 мкр, Махсум 1 и Чортеппа 1": numbered microdistricts first, model zones after
+  const zoneList = ids => {
+    const num = ids.filter(i => i.endsWith(' мкр')).map(i => i.replace(' мкр', ''));
+    const parts = [...(num.length ? [num.join(', ') + ' мкр'] : []), ...ids.filter(i => !i.endsWith(' мкр'))];
+    return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' и ' + parts.at(-1) : parts[0];
+  };
+  const DRY_LIST = zoneList(DRY);
+  const AREAS = NET.areas.features.map(f => f.properties.name);
+  let area = null;  // null is the whole city
+  const inArea = d => !area || d.district === area;
+  const areaName = () => area || 'Душанбе';
+  const ALL = NET.segments.features.flatMap(f => f.geometry.coordinates).concat(NET.districts.map(d => [d.lon, d.lat]));
+  const BOUNDS = [[Math.min(...ALL.map(p => p[0])), Math.min(...ALL.map(p => p[1]))], [Math.max(...ALL.map(p => p[0])), Math.max(...ALL.map(p => p[1]))]];
+  const FIT = { padding: { top: 40, bottom: 40, left: 40, right: 110 } };
+  const REACH = NET.pipes.features.reduce((m, f) => Math.max(m, f.properties.from), 0) + .2;
+
+  // each neighbourhood gets a Voronoi cell inside a circle, so cells meet at plausible borders
+  const KX = 111.3 * Math.cos(38.585 * Math.PI / 180), KY = 111.3;
+  const CELL_KM = 1.05;
+  function cell(d) {
+    const c = [d.lon * KX, d.lat * KY];
+    let poly = Array.from({ length: 40 }, (_, i) => { const a = i / 40 * 2 * Math.PI; return [c[0] + CELL_KM * Math.cos(a), c[1] + CELL_KM * Math.sin(a)]; });
+    for (const o of D) {
+      if (o === d) continue;
+      const q = [o.lon * KX, o.lat * KY], n = [q[0] - c[0], q[1] - c[1]], m = [(c[0] + q[0]) / 2, (c[1] + q[1]) / 2];
+      const side = p => (p[0] - m[0]) * n[0] + (p[1] - m[1]) * n[1];
+      const out = [];
+      poly.forEach((p, i) => { const r = poly[(i + 1) % poly.length], sp = side(p), sr = side(r);
+        if (sp <= 0) out.push(p);
+        if (sp * sr < 0) { const t = sp / (sp - sr); out.push([p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t]); } });
+      poly = out;
+    }
+    const ring = poly.map(([x, y]) => [x / KX, y / KY]);
+    return { type: 'Feature', properties: { id: d.id }, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } };
+  }
+
+  let seedR = 5; const r2 = () => (seedR = (seedR * 16807) % 2147483647) / 2147483647;
+  const REPORTS = [];
+  DRY.forEach(id => { const d = byId[id]; for (let i = 0; i < Math.round(d.homes / 300); i++)
+    REPORTS.push({ type: 'Feature', properties: { kind: 'dry', t: 374 + Math.floor(r2() * (NOW - 374)) }, geometry: { type: 'Point', coordinates: [d.lon + (r2() - .5) * .009, d.lat + (r2() - .5) * .007] } }); });
+  WEAK.forEach(id => { const d = byId[id]; for (let i = 0; i < 6; i++)
+    REPORTS.push({ type: 'Feature', properties: { kind: 'weak', t: 300 + Math.floor(r2() * (NOW - 300)) }, geometry: { type: 'Point', coordinates: [d.lon + (r2() - .5) * .008, d.lat + (r2() - .5) * .006] } }); });
+  const firstReport = Math.min(...REPORTS.filter(r => r.properties.kind === 'dry').map(r => r.properties.t));
+
+  let incident = null;  // null: the overview of everything open in the city or the picked district
+
+  // live incidents filed by residents in the Telegram bot, polled from the ops function
+  const OPS = 'https://zieioaimuosozshkvxfg.supabase.co/functions/v1/ops';
+  const POLL_MS = 5000;
+  const LIVE_KIND = { no_water: ['Нет воды', '#D23A2A'], dirty_water: ['Мутная вода', '#D23A2A'], low_pressure: ['Слабый напор', '#C9820A'],
+    leak: ['Течёт на улице', '#C9820A'], other: ['Другая проблема', '#C9820A'], power_cut: ['Нет света на станции', '#C9820A'], mudflow_damage: ['Сель повредил трубу', '#D23A2A'] };
+  let LIVE = [], NOTICES = [], seenLive = null;
+  const feed = () => [...LIVE, ...NOTICES];
+  let view = 'open', showAll = false;
+  const FEED_LIMIT = 6;
+  // one row of filters: all open problems, one kind of them, or what was solved in the last day
+  const VIEWS = { open: ['Все проблемы', null], dry: ['Без воды', '#D23A2A'], weak: ['Напор и утечки', '#C9820A'], plan: ['Работы', '#6B7A7D'], done: ['Решено за сутки', '#0A7F97'] };
+
+  // The board: open problems with complaints from one branch folded into one row, or the solved ones.
+  // With a thousand reports from one burst the dispatcher still sees one line and one cause.
+  function board() {
+    // grouped across the whole city first, so a branch that crosses a district border stays one row
+    const all = feed();
+    const open = all.filter(i => !i.done), here = i => !area || i.district === area || i.zones.some(z => byId[z]?.district === area);
+    const done = all.filter(i => i.done && here(i));
+    const rows = [];
+    for (const title of new Set(open.map(i => i.title))) {
+      const same = open.filter(i => i.title === title);
+      const { groups, single } = groupByBranch(same, i => i.zones);
+      rows.push(...groups.map(g => branchIncident(title, g)), ...single);
+    }
+    rows.sort((a, b) => open.indexOf(a.items?.[0] ?? a) - open.indexOf(b.items?.[0] ?? b));
+    const mine = rows.filter(here);
+    const count = Object.fromEntries(Object.entries(VIEWS).map(([v, [, c]]) => [v, v === 'open' ? mine.length : v === 'done' ? done.length : mine.filter(i => i.color === c).length]));
+    return { rows: view === 'done' ? done : view === 'open' ? mine : mine.filter(i => i.color === VIEWS[view][1]), count };
+  }
+
+  function branchIncident(title, g) {
+    const n = g.items.length, homes = g.items.reduce((s, i) => s + (i.homes || 0), 0), reports = g.items.reduce((s, i) => s + (i.reports || 1), 0);
+    return { mode: 'info', key: 'group-' + title + g.feeds.join(), items: g.items, title, tag: title, zones: g.zones, color: g.items[0].color,
+      district: g.items[0].district, label: `${n} ${plural(n, 'место', 'места', 'мест')} на одной ветке`, when: zoneList(g.zones),
+      say: `В ${n} ${plural(n, 'месте', 'местах', 'местах')} ${title.toLowerCase()}, и <b>все они на одной ветке</b>.`,
+      why: `${zoneList(g.zones)}. Скорее всего причина одна и сидит выше по трубе: задвижка, порыв или насос. Одна бригада на ветку закроет все ${reports} ${plural(reports, 'жалобу', 'жалобы', 'жалоб')} разом, искать по дворам нет смысла.`, reports,
+      homes, acts: [['Открыть экран диспетчера', 'url', 'operator.html']] };
+  }
+  const NOTICE_COLOR = { 'Кипятите воду': '#D23A2A', 'Слабый напор ожидается': '#C9820A' };
+
+  // dispatcher's announcements from the phone screen: planned shutdowns, schedule changes
+  function notice(a) {
+    const day = iso => new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dushanbe' });
+    const time = iso => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dushanbe' });
+    const period = a.starts_at ? `${day(a.starts_at)}${a.ends_at ? ' – ' + day(a.ends_at) : ''}` : 'с ' + day(a.created_at);
+    return { mode: 'info', live: true, done: !!a.closed_at || (a.ends_at && new Date(a.ends_at) < new Date()), key: 'notice-' + a.id, title: a.title, label: a.target_label, district: AREAS.includes(a.target_label) ? a.target_label : byId[a.codes[0]]?.district,
+      zones: a.codes.filter(c => byId[c]), color: a.closed_at ? '#0A7F97' : NOTICE_COLOR[a.title] || '#6B7A7D',
+      when: a.closed_at ? 'закончено в ' + time(a.closed_at) : period, tag: a.closed_at ? 'работы закончены' : a.title,
+      say: a.closed_at ? `${a.target_label}: <b>работы закончены</b> в ${time(a.closed_at)}.` : `${a.target_label}: <b>${a.title.toLowerCase()}</b>, ${period}.`,
+      why: `${a.body} Бот разослал это ${a.sent} ${plural(a.sent, 'подписчику', 'подписчикам', 'подписчикам')} в этих зонах.`,
+      acts: [['Открыть экран диспетчера', 'url', 'operator.html']] };
+  }
+  const clock = iso => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dushanbe' });
+
+  const CAUSE = { pipe_burst: 'порыв трубы', joint_leak: 'течь на стыке или задвижке', blockage: 'засор', pump_stopped: 'встал насос',
+    no_power: 'нет света на насосной', dig_damage: 'трубу повредили при раскопке', other: 'другая поломка' };
+  // the public timeline: what the crew did and when, with photos; notes and voice stay on the dispatcher screen
+  const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', before: 'фото до работ', photo: 'фото с места', note: 'заметка диспетчеру',
+    voice: 'голосовое диспетчеру', after: 'фото после работ', accepted: 'диспетчер принял работу', returned: 'диспетчер вернул работу', reopened: 'жители: воды нет, наряд снова открыт', replied: 'диспетчер ответил жителям в боте' };
+  const SOURCE = { meter: 'по счётчику давления', operator: 'со звонка', crew: 'нашла бригада' };
+  const ZONE_M = { 50: 'Перекрыт один дом вокруг места работ.', 150: 'Перекрыт квартал вокруг места работ.', 400: 'Перекрыта улица вокруг места работ.' };
+  const sameDay = iso => new Date(iso).toDateString() === new Date().toDateString();
+
+  function stepText(w) {
+    if (w.step === 'arrived') return 'бригада на месте';
+    if (w.step === 'cause') return `причина: ${CAUSE[Object.keys(CAUSE).find(k => CAUSE[k] === w.note)] || w.note || ''}`;
+    if (w.step === 'eta') return 'назвали срок';
+    return STEP[w.step] || w.step;
+  }
+
+  function liveIncident(r) {
+    const [title, color] = LIVE_KIND[r.kind] || [r.kind, '#6B7A7D'];
+    const n = `${r.reporters} ${plural(r.reporters, 'жалоба', 'жалобы', 'жалоб')}`;
+    const fixed = r.state === 'fixed', crew = r.crew_id || 'Бригада';
+    const from = r.sources.filter(x => x !== 'resident').map(x => SOURCE[x]);
+    const what = `В ${r.code} ${title.toLowerCase()},`;
+    const say = {
+      fixed: `В ${r.code} <b class="ok">вода пошла</b> в ${clock(r.fixed_at)}.`,
+      review: `В ${r.code} <b>работы закончены</b> в ${clock(r.done_at)}.`,
+      on_site: `${what} <b>${crew} на месте</b> с ${clock(r.arrived_at)}.`,
+      crew_sent: `${what} <b>${crew} едет</b> с ${clock(r.crew_sent_at)}.`,
+    }[r.state] || `В ${r.code} ${title.toLowerCase()}: <b>${r.reporters ? n + ' из бота' : from[0] || 'новая заявка'}</b>.`;
+    const why = [];
+    if (r.sources.includes('meter')) why.push('Заявку открыл счётчик давления на ветке, ещё до жалоб жителей.');
+    if (r.sources.includes('crew')) why.push('Поломку нашла бригада сама и прислала фото.');
+    if (r.state === 'on_site') {
+      why.push(r.cause ? `Бригада нашла причину: ${CAUSE[r.cause]}.` : 'Бригада на месте и ищет причину.');
+      if (r.eta) why.push(`Воду обещают ${sameDay(r.eta) ? '' : 'завтра '}к ${clock(r.eta)}.`);
+      if (r.zone_m) why.push(ZONE_M[r.zone_m]);
+    }
+    if (r.state === 'crew_sent') why.push('Наряд у бригады в боте. Когда бригадир отметится на месте, здесь появятся зона работ, причина и срок.');
+    if (r.state === 'review') why.push('Бригада прислала фото после работ, диспетчер проверяет и закроет заявку.');
+    if (fixed && r.confirmed_yes + r.confirmed_no) why.push(`Жители ответили боту: ${r.confirmed_yes} «вода есть», ${r.confirmed_no} «воды нет».`);
+    if (r.state === 'open') why.push(r.reporters
+      ? `Первая жалоба пришла в ${clock(r.opened_at)}. Бот уже ответил каждому жителю. Когда диспетчер нажмёт на телефоне «бригада выехала» или «вода пошла», бот сам напишет ${r.subscribers ? `${r.subscribers} ${plural(r.subscribers, 'подписчику', 'подписчикам', 'подписчикам')} в этой зоне` : 'всем, кто подписан на эту зону'}.`
+      : 'Диспетчер видит заявку и отправит бригаду.');
+    return { mode: 'info', live: true, done: fixed, reports: r.reporters, key: 'live-' + r.id, title, tag: fixed ? 'вода пошла' : title, zones: [r.code], district: r.district, color: fixed ? '#0A7F97' : color,
+      when: fixed ? `закрыта в ${clock(r.fixed_at)}` : r.reporters ? `из бота · ${n}` : from[0] || '',
+      say, why, homes: r.households, crew: r.crew_id, evidence: r.evidence, kind: r.kind, work: r.work.filter(w => STEP[w.step] || ['arrived', 'cause', 'eta'].includes(w.step)),
+      acts: [['Открыть экран диспетчера', 'url', 'operator.html']] };
+  }
+
+  // a circle in metres around the spot where the crew marked arrival, as a polygon for the hatch fill
+  function zoneCircle(lng, lat, m) {
+    const dLat = m / 111000, dLng = m / (111000 * Math.cos(lat * Math.PI / 180));
+    return [Array.from({ length: 49 }, (_, i) => { const a = i / 48 * 2 * Math.PI; return [lng + dLng * Math.cos(a), lat + dLat * Math.sin(a)]; })];
+  }
+  let workRows = [];
+  function drawWork(rows = workRows) {
+    workRows = rows;
+    const here = rows.filter(r => ['on_site', 'review'].includes(r.state) && r.zone_lat && r.zone_m);
+    const id = c => I18N.lang === 'en' ? c.replace('Б-', 'B-') : c;
+    map.getSource('work')?.setData(fc(here.map(r => ({ type: 'Feature', properties: { label: `${id(r.crew_id)} · ${clock(r.arrived_at)}` },
+      geometry: { type: 'Polygon', coordinates: zoneCircle(r.zone_lng, r.zone_lat, r.zone_m) } }))));
+    // the exact spots residents sent with their photos
+    map.getSource('spots')?.setData(fc(rows.flatMap(r => r.evidence.filter(e => e.lat != null).map(e => ({
+      type: 'Feature', properties: { color: (LIVE_KIND[r.kind] || [, '#6B7A7D'])[1], kind: r.kind, place: r.name, note: e.note || '', photo: e.photo || '', at: e.at },
+      geometry: { type: 'Point', coordinates: [e.lng, e.lat] } })))));
+    map.getSource('work-label')?.setData(fc(here.map(r => ({ type: 'Feature', properties: { label: `${id(r.crew_id)} · ${clock(r.arrived_at)}` },
+      geometry: { type: 'Point', coordinates: [r.zone_lng, r.zone_lat + r.zone_m / 111000] } }))));
+  }
+
+  async function pollLive() {
+    if (document.hidden) return;
+    const res = await fetch(OPS).catch(() => null);
+    if (!res?.ok) return;
+    const rows = (await res.json()).filter(r => r.system_kind === 'city_zone' && byId[r.code]);
+    const notes = await fetch(OPS + '?announcements').then(r => r.ok ? r.json() : []).catch(() => []);
+    NOTICES = notes.map(notice).filter(n => n.zones.length);
+    LIVE = rows.map(liveIncident);
+    drawWork(rows);
+    if (incident?.key?.startsWith('notice-')) { incident = NOTICES.find(i => i.key === incident.key) || null; if (!incident && tab === 'now') applyMode('overview'); }
+    map.getSource('live')?.setData(fc(rows.map(r => ({ type: 'Feature', properties: { n: r.reporters, color: liveIncident(r).color },
+      geometry: { type: 'Point', coordinates: [byId[r.code].lon, byId[r.code].lat] } }))));
+    if (incident?.key?.startsWith('group-')) incident = board().rows.find(i => i.key === incident.key) || incident;
+    if (incident?.key?.startsWith('live-')) { incident = LIVE.find(i => i.key === incident.key) || null; if (!incident && tab === 'now') applyMode('overview'); }
+    const fresh = seenLive && [...LIVE, ...NOTICES].find(i => !seenLive.has(i.key));
+    seenLive = new Set([...LIVE, ...NOTICES].map(i => i.key));
+    // a new report from the bot takes the map there, which is the moment the demo is built around
+    if (fresh && tab === 'now') { area = null; drawAreas(); pickIncident(fresh); ring([fresh]); } else render();
+  }
+  let mode = 'overview', state = 'closed', leakSent = false, T = NOW, ready = false, picked = byId['104 мкр'];
+  const tags = {};
+  let qState = 'alert', paidOut = false;
+
+  // water quality: a pipe break in 82 and 92 mkr made the water turbid; norms from SanPiN: free chlorine 0.3-0.5 mg/l, turbidity up to 2.6 NTU
+  const BOIL = ['82 мкр', '92 мкр'];
+  const SAMPLES = ['82 мкр', '92 мкр', '91 мкр', '84 мкр', '88 мкр', '112 мкр', '102 мкр', '13 мкр'].map((id, i) => {
+    const d = byId[id], bad = BOIL.includes(id);
+    return { id, at: [d.lon + .0018, d.lat - .0012], cl: bad ? [.1, .05][i] : [.42, .38, .35, .44, .31, .4][i - 2], ntu: bad ? [4.8, 3.9][i] : [.9, 1.1, .7, 1.4, 1.0, .8][i - 2] };
+  });
+  const sampleOk = s => qState !== 'alert' || !BOIL.includes(s.id);
+  const sampleVals = s => sampleOk(s) && BOIL.includes(s.id) ? { cl: .36, ntu: 1.2 } : s;
+
+  // rural systems around Kulob: residents confirm "water is on" in the bot once a day, operators are paid per confirmed day
+  let seedV = 3; const rv = () => (seedV = (seedV * 16807) % 2147483647) / 2147483647;
+  const V = VILLAGES.slice(0, 18).map(v => {
+    const r = rv(), homes = Math.round(80 + rv() * 420);
+    const down = r < .17 ? Math.round(3 + rv() * 20) : 0;
+    const days = down ? Math.max(0, 28 - down) : r < .3 ? Math.round(14 + rv() * 8) : Math.round(25 + rv() * 5);
+    return { ...v, homes, days, down, operator: ['Насриддин Т.', 'Фарход Р.', 'Зебо Х.', 'Аличон М.', 'Сухроб Д.', 'Манижа К.'][Math.floor(rv() * 6)] };
+  });
+  const RATE = 6;  // somoni to the operator per confirmed day, demo
+  const VB = [[Math.min(...V.map(v => v.lon)), Math.min(...V.map(v => v.lat))], [Math.max(...V.map(v => v.lon)), Math.max(...V.map(v => v.lat))]];
+
+  $('map').insertAdjacentHTML('beforeend', '<div class="hover" id="hover" hidden></div><div class="legend"><span><i style="background:var(--dry)"></i>воды нет или пить нельзя</span><span><i style="background:var(--weak)"></i>вода есть, но проблема</span><span><i style="background:#6B7A7D"></i>плановые работы</span><span><i style="background:var(--water)"></i>вода идёт</span></div><button class="mapback" id="back" hidden>← Весь город<kbd>Esc</kbd></button>');
+  const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/positron', bounds: BOUNDS, fitBoundsOptions: FIT,
+    attributionControl: { compact: true }, canvasContextAttributes: { preserveDrawingBuffer: true } });
+
+  function tag(name, cls, at, html) {
+    const el = document.createElement('div'); el.className = 'tag ' + cls; el.innerHTML = html; $('map').appendChild(el);
+    el.at = at; el.put = () => { const p = map.project(el.at); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; };
+    el.put(); map.on('move', el.put); tags[name] = el;
+  }
+
+  const DAY = {}, NIGHT = {};
+  function rememberStyle() {
+    for (const l of map.getStyle().layers) {
+      const set = (prop, night) => { DAY[l.id + '|' + prop] = map.getPaintProperty(l.id, prop); NIGHT[l.id + '|' + prop] = night; };
+      if (l.type === 'background') set('background-color', '#0C1719');
+      if (l.type === 'fill') set('fill-color', l.id.includes('water') ? '#123440' : l.id === 'houses' ? '#1B2C30' : '#111F22');
+      if (l.type === 'line') set('line-color', l.id.includes('water') ? '#123440' : '#22363B');
+      if (l.type === 'symbol') { set('text-color', '#8FA3A8'); set('text-halo-color', '#0C1719'); }
+    }
+  }
+  function setNight(on) {
+    document.body.classList.toggle('night', on);
+    for (const k in DAY) { const [id, prop] = k.split('|'); map.setPaintProperty(id, prop, on ? NIGHT[k] : DAY[k]); }
+  }
+
+  map.on('load', () => {
+    const firstLabel = map.getStyle().layers.find(l => l.type === 'symbol').id;
+    for (const l of map.getStyle().layers) {
+      if (l.type === 'symbol') {
+        const keep = l['source-layer'] === 'place' || l['source-layer'] === 'transportation_name';
+        if (!keep) map.setLayoutProperty(l.id, 'visibility', 'none');
+      }
+      if (l.id.includes('water') && l.type === 'fill') map.setPaintProperty(l.id, 'fill-color', '#CFE3E6');
+    }
+    map.addLayer({ id: 'houses', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: { 'fill-color': '#D5DCDD' } }, firstLabel);
+    rememberStyle();
+
+    map.addSource('cells', { type: 'geojson', data: fc(D.map(cell)) });
+    map.addLayer({ id: 'cell-fill', type: 'fill', source: 'cells', paint: { 'fill-color': '#000', 'fill-opacity': 0 } }, firstLabel);
+    map.addLayer({ id: 'cell-edge', type: 'line', source: 'cells', paint: { 'line-color': '#000', 'line-width': 2, 'line-opacity': 0 } }, firstLabel);
+
+    map.addSource('areas', { type: 'geojson', data: NET.areas });
+    map.addLayer({ id: 'area-dim', type: 'fill', source: 'areas', paint: { 'fill-color': '#F3F6F6', 'fill-opacity': 0 } }, firstLabel);
+    map.addLayer({ id: 'area-hover', type: 'fill', source: 'areas', paint: { 'fill-color': '#0A7F97', 'fill-opacity': 0 } }, firstLabel);
+    map.addLayer({ id: 'area-edge', type: 'line', source: 'areas', paint: { 'line-color': '#7B898C', 'line-width': 1.2, 'line-dasharray': [3, 2] } }, firstLabel);
+    map.addSource('area-names', { type: 'geojson', data: fc(AREAS.map(a => { const z = D.filter(d => d.district === a);
+      return { type: 'Feature', properties: { name: a }, geometry: { type: 'Point', coordinates: [z.reduce((s, d) => s + d.lon, 0) / z.length, z.reduce((s, d) => s + d.lat, 0) / z.length] } }; })) });
+    map.addLayer({ id: 'area-label', type: 'symbol', source: 'area-names', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 18, 'text-allow-overlap': true },
+      paint: { 'text-color': '#0F1C1F', 'text-halo-color': '#fff', 'text-halo-width': 3 } });
+
+    // tier 4: mains under the other big streets, tier 5: pipes inside the blocks up to the buildings
+    const width = (a, b, c) => ['match', ['get', 'tier'], 1, a, 2, b, 3, c, 4, c * .6, c * .4];
+    const lay = { 'line-cap': 'round', 'line-join': 'round' };
+    map.addSource('pipes', { type: 'geojson', data: NET.pipes });
+    // water is switched on per feature with feature-state: re-filtering thousands of pipes every frame
+    // kept the map worker busy and starved every other layer
+    map.addSource('segs', { type: 'geojson', data: NET.segments, generateId: true });
+    map.addSource('streets', { type: 'geojson', data: fc(STREETS), generateId: true });
+    map.addSource('mains', { type: 'geojson', data: fc(PIPES.filter(f => f.properties.tier < 4)) });
+    map.addLayer({ id: 'case', type: 'line', source: 'pipes', layout: lay, paint: { 'line-color': '#fff', 'line-width': width(10, 8, 6) } });
+    map.addLayer({ id: 'empty', type: 'line', source: 'pipes', layout: lay, paint: { 'line-color': '#C3CDCF', 'line-width': width(6, 4, 2.5) } });
+    map.addLayer({ id: 'pipe-water', type: 'line', source: 'segs', layout: lay, paint: { 'line-color': '#0A7F97', 'line-width': width(6, 4, 2.5), 'line-opacity': 0 } });
+    map.addLayer({ id: 'street-water', type: 'line', source: 'streets', layout: lay, paint: { 'line-color': '#0A7F97', 'line-width': width(6, 4, 2.5), 'line-opacity': 0 } });
+    map.addLayer({ id: 'dry', type: 'line', source: 'pipes', layout: lay, paint: { 'line-color': '#D23A2A', 'line-width': width(3, 2.5, 2), 'line-dasharray': [1, 1.5] }, filter: ['literal', false] });
+    map.addLayer({ id: 'bubbles', type: 'line', source: 'mains', layout: lay, paint: { 'line-color': '#D6F7FB', 'line-width': width(2.2, 1.6, 1.1), 'line-dasharray': [0, 3, 2] }, filter: ['literal', false] });
+    const chev = document.createElement('canvas'); chev.width = chev.height = 32;
+    const g = chev.getContext('2d'); g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineCap = g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(12, 9); g.lineTo(20, 16); g.lineTo(12, 23); g.stroke();
+    map.addImage('chev', g.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+    map.addLayer({ id: 'arrows', type: 'symbol', source: 'mains', filter: ['literal', false],
+      layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'chev', 'icon-size': .75, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map' } });
+
+    map.addSource('reports', { type: 'geojson', data: fc(REPORTS) });
+    map.addLayer({ id: 'reports', type: 'circle', source: 'reports', filter: ['literal', false], paint: {
+      'circle-radius': 4, 'circle-color': ['match', ['get', 'kind'], 'dry', '#D23A2A', '#C9820A'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+
+    map.addSource('ripples', { type: 'geojson', data: fc([]) });
+    map.addLayer({ id: 'ripples', type: 'circle', source: 'ripples', paint: { 'circle-radius': ['get', 'r'], 'circle-color': 'rgba(0,0,0,0)',
+      'circle-stroke-width': 2.5, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-opacity': ['get', 'a'] } });
+    const hatch = document.createElement('canvas'); hatch.width = hatch.height = 12;
+    const h = hatch.getContext('2d'); h.strokeStyle = 'rgba(201,130,10,.7)'; h.lineWidth = 2;
+    h.beginPath(); h.moveTo(-3, 3); h.lineTo(3, -3); h.moveTo(0, 12); h.lineTo(12, 0); h.moveTo(9, 15); h.lineTo(15, 9); h.stroke();
+    map.addImage('hatch', h.getImageData(0, 0, 12, 12), { pixelRatio: 2 });
+    map.addSource('work', { type: 'geojson', data: fc([]) });
+    map.addSource('work-label', { type: 'geojson', data: fc([]) });
+    map.addLayer({ id: 'work-fill', type: 'fill', source: 'work', paint: { 'fill-pattern': 'hatch' } });
+    map.addLayer({ id: 'work-edge', type: 'line', source: 'work', paint: { 'line-color': '#C9820A', 'line-width': 1.5, 'line-dasharray': [2, 1.5] } });
+    map.addLayer({ id: 'work-label', type: 'symbol', source: 'work-label', layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'bottom', 'text-offset': [0, -.3] },
+      paint: { 'text-color': '#8A5A07', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+    map.addSource('live', { type: 'geojson', data: fc([]) });
+    map.addLayer({ id: 'live', type: 'circle', source: 'live', paint: {
+      'circle-radius': ['interpolate', ['linear'], ['get', 'n'], 1, 9, 20, 18], 'circle-color': ['get', 'color'], 'circle-opacity': .85,
+      'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+    map.addSource('spots', { type: 'geojson', data: fc([]) });
+    map.addLayer({ id: 'spots', type: 'circle', source: 'spots', paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 3 } });
+
+    map.addSource('nodes', { type: 'geojson', data: fc([
+      { type: 'Feature', properties: { id: 'plant' }, geometry: { type: 'Point', coordinates: NET.source } },
+      { type: 'Feature', properties: { id: 'valve' }, geometry: { type: 'Point', coordinates: VALVE } }]) });
+    map.addLayer({ id: 'nodes', type: 'circle', source: 'nodes', paint: {
+      'circle-radius': ['match', ['get', 'id'], 'valve', 7, 8], 'circle-color': ['match', ['get', 'id'], 'valve', '#fff', '#0F1C1F'],
+      'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+
+    tag('plant', 'node', [NET.source[0] + .0105, NET.source[1] + .0004], 'Самотечная станция<small>вода из Варзобского канала</small>');
+    tag('valve', 'dry node', [VALVE[0] + .0001, VALVE[1] - .0017], '');
+    const dc = DRY.map(id => byId[id]);
+    tag('dry', 'dry', [dc.reduce((s, d) => s + d.lon, 0) / dc.length, dc.reduce((s, d) => s + d.lat, 0) / dc.length - .0025], '');
+    tag('info', 'weak', NET.source, '');
+    tag('leak', 'dry', [byId[LEAK].lon + .0005, byId[LEAK].lat - .003], 'ночью течёт 41 м³/ч<small>норма для квартала 9 м³/ч</small>');
+    D.forEach(d => tag('use-' + d.id, 'use', [d.lon, d.lat + .0014], `${d.lpd} л`));
+    tag('boil', 'dry', [(byId['82 мкр'].lon + byId['92 мкр'].lon) / 2 - .006, (byId['82 мкр'].lat + byId['92 мкр'].lat) / 2], 'кипятите воду<small>82 и 92 мкр, после прорыва</small>');
+
+    map.addSource('samples', { type: 'geojson', data: fc([]) });
+    map.addLayer({ id: 'samples', type: 'circle', source: 'samples', paint: { 'circle-radius': 7, 'circle-color': ['case', ['get', 'ok'], '#0A7F97', '#D23A2A'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+    map.addLayer({ id: 'samples-label', type: 'symbol', source: 'samples', layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 1.4], 'text-anchor': 'top' },
+      paint: { 'text-color': '#0F1C1F', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+    map.addSource('villages', { type: 'geojson', data: fc(V.map(v => ({ type: 'Feature', properties: { name: v.name, homes: v.homes, days: v.days, down: v.down }, geometry: { type: 'Point', coordinates: [v.lon, v.lat] } }))) });
+    map.addLayer({ id: 'villages', type: 'circle', source: 'villages', layout: { visibility: 'none' }, paint: {
+      'circle-radius': ['interpolate', ['linear'], ['get', 'homes'], 80, 6, 500, 13], 'circle-color': ['case', ['>', ['get', 'down'], 0], '#D23A2A', ['<', ['get', 'days'], 24], '#C9820A', '#0A7F97'],
+      'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+    map.addLayer({ id: 'villages-label', type: 'symbol', source: 'villages', layout: { visibility: 'none', 'text-field': ['case', ['>', ['get', 'down'], 0], ['concat', 'нет воды ', ['to-string', ['get', 'down']], ' дн.'], ''],
+      'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, -1.4], 'text-anchor': 'bottom' }, paint: { 'text-color': '#B42E20', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+
+    for (const l of ['area-dim', 'area-hover', 'area-edge']) map.moveLayer(l);
+    // city and neighbourhood names sit above the pipes, district names on top of everything
+    for (const l of map.getStyle().layers.filter(l => l['source-layer'] === 'place')) map.moveLayer(l.id);
+    map.moveLayer('area-label');
+    bindClicks();
+    drawAreas();
+    map.on('zoom', () => $('map').classList.toggle('far', map.getZoom() < 13));
+    $('map').classList.toggle('far', map.getZoom() < 13);
+    applyMode('overview');
+    mapLang();
+    map.on('idle', collectNames);
+    // the camera path is loaded under the intro, so the pull-back never shows empty squares of map
+    Promise.all([introDone, still ? null : preload()]).then(() => { $('intro').classList.add('gone'); openingShot(); });
+    pollLive(); setInterval(pollLive, POLL_MS);
+    flow();
+  });
+
+  // Opening: the name, then the camera sits on the plant and pulls back while the water runs
+  // out along the streets and the counter of reached blocks climbs.
+  const INTRO_MS = 2300, SPREAD_MS = 4600;
+  const introDone = new Promise(resolve => {
+    const intro = $('intro');
+    const finish = resolve;
+    if (still) return finish();
+    requestAnimationFrame(() => requestAnimationFrame(() => intro.classList.add('on')));
+    const timer = setTimeout(finish, INTRO_MS);
+    intro.onclick = () => { clearTimeout(timer); finish(); };
+    addEventListener('keydown', () => { clearTimeout(timer); finish(); }, { once: true });
+  });
+
+  const PRELOAD_CAP_MS = 1200;
+  // labels drawn by the map itself: OSM names in the chosen language where OSM has them
+  const DOWN = { ru: ['нет воды ', ' дн.'], tg: ['об нест ', ' рӯз'], en: ['no water ', ' days'] };
+  // OSM leaves most places here without name:ru or name:en, and the map cannot translate on its own.
+  // So every name in the loaded tiles is translated here once and handed to the map as a lookup:
+  // Russian swaps the Tajik letters, English goes through the phrase table and Latin letters.
+  let NAMED_LAYERS = null;
+  const NAMES = new Map();
+  const TG_TO_RU = { ҳ: 'х', Ҳ: 'Х', қ: 'к', Қ: 'К', ғ: 'г', Ғ: 'Г', ӣ: 'и', Ӣ: 'И', ӯ: 'у', Ӯ: 'У', ҷ: 'дж', Ҷ: 'Дж' };
+  const LATIN = /^[\p{Script=Latin}\d\s\p{P}]+$/u;
+  // a few places are named in Latin letters in OSM; for Russian and Tajik they are spelled back in Cyrillic
+  const CYR = [['shch', 'щ'], ['sh', 'ш'], ['ch', 'ч'], ['kh', 'х'], ['zh', 'ж'], ['yo', 'ё'], ['yu', 'ю'], ['ya', 'я'], ['ts', 'ц'], ['gh', 'г'], ['j', 'дж'], ['ai', 'ай'], ['oi', 'ой'], ['ei', 'ей'], ['ui', 'уй'],
+    ['a', 'а'], ['b', 'б'], ['v', 'в'], ['w', 'в'], ['g', 'г'], ['d', 'д'], ['e', 'е'], ['z', 'з'], ['i', 'и'], ['y', 'й'], ['k', 'к'], ['q', 'к'], ['l', 'л'], ['m', 'м'],
+    ['n', 'н'], ['o', 'о'], ['p', 'п'], ['r', 'р'], ['s', 'с'], ['t', 'т'], ['u', 'у'], ['f', 'ф'], ['h', 'х'], ['c', 'к'], ['x', 'кс']];
+  const cyrillic = text => CYR.reduce((out, [from, to]) => out.replace(new RegExp(from, 'gi'),
+    m => m[0] === m[0].toUpperCase() && m[0] !== m[0].toLowerCase() ? to[0].toUpperCase() + to.slice(1) : to), text);
+  function nameIn(lang, name, osm) {
+    const local = LATIN.test(name) ? cyrillic(name) : name;
+    if (lang === 'ru') return (osm.ru || local).replace(/[ҳҲқҚғҒӣӢӯӮҷҶ]/g, ch => TG_TO_RU[ch]);
+    if (lang === 'tg') return osm.tg || I18N.tr(local, 'tg');
+    return osm.en || I18N.tr(name, 'en');
+  }
+  function collectNames() {
+    let added = false;
+    // labels can be drawn from a parent tile the source no longer lists, so the drawn ones are read too
+    const drawn = NAMED_LAYERS ? map.queryRenderedFeatures({ layers: NAMED_LAYERS }) : [];
+    const loaded = ['place', 'transportation_name'].flatMap(sourceLayer => map.querySourceFeatures('openmaptiles', { sourceLayer }));
+    for (const { properties: p } of [...drawn, ...loaded]) {
+        if (!p.name || NAMES.has(p.name)) continue;
+        const en = [p['name:en'], p['name:latin']].find(v => v && LATIN.test(v));
+        NAMES.set(p.name, { ru: p['name:ru'], tg: p['name:tg'], en });
+        added = true;
+    }
+    if (added) mapLang();
+  }
+  function mapLang(lang = I18N.lang) {
+    NAMED_LAYERS ??= map.getStyle().layers.filter(l => l.type === 'symbol' && (l['source-layer'] === 'place' || l['source-layer'] === 'transportation_name')
+      && JSON.stringify(l.layout?.['text-field'] ?? '').includes('name')).map(l => l.id);
+    const pairs = [...NAMES].flatMap(([name, osm]) => [name, nameIn(lang, name, osm)]);
+    const name = pairs.length ? ['match', ['get', 'name'], ...pairs, ['get', 'name']] : ['get', 'name'];
+    // road number shields keep their numbers; only layers that print a name get the new one
+    for (const l of NAMED_LAYERS) map.setLayoutProperty(l, 'text-field', name);
+    drawWork();
+    map.setLayoutProperty('area-label', 'text-field', ['match', ['get', 'name'], ...AREAS.flatMap(a => [a, I18N.tr(a, lang)]), ['get', 'name']]);
+    const [pre, post] = DOWN[lang];
+    map.setLayoutProperty('villages-label', 'text-field', ['case', ['>', ['get', 'down'], 0], ['concat', pre, ['to-string', ['get', 'down']], post], '']);
+    render();
+  }
+
+  // Basemap tiles for the other views are fetched quietly once the opening is over, so switching to
+  // the villages or a district shows sharp tiles from the browser cache instead of stretched ones.
+  const WARM_MAX_TILES = 240;
+  function warmTiles() {
+    const template = map.getSource('openmaptiles')?.tiles?.[0];
+    if (!template) return;
+    const tile = (lon, lat, z) => {
+      const n = 2 ** z, rad = lat * Math.PI / 180;
+      return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n)];
+    };
+    const views = [[VB, { padding: 70 }], ...AREAS.map(a => [AREA_BOUNDS[a], FIT]), [boundsOf([[byId[LEAK].lon, byId[LEAK].lat]]), FIT]];
+    const urls = new Set();
+    for (const [bounds, opts] of views) {
+      const cam = map.cameraForBounds(bounds, opts);
+      const zoom = Math.min(cam?.zoom ?? 13, 14.5);
+      for (const z of [Math.floor(zoom), Math.floor(zoom) - 1]) {
+        const [[w, sth], [e, nth]] = bounds, padLon = (e - w) * .4 + .02, padLat = (nth - sth) * .4 + .02;
+        const [x0, y0] = tile(w - padLon, nth + padLat, z), [x1, y1] = tile(e + padLon, sth - padLat, z);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urls.add(template.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+      }
+    }
+    // one request at a time keeps the map's own requests first in line
+    [...urls].slice(0, WARM_MAX_TILES).reduce((chain, url) => chain.then(() => fetch(url, { cache: 'force-cache' }).catch(() => {})), Promise.resolve());
+  }
+
+  function preload() {
+    // capped, so a slow tile server delays the opening by a second at most per stop
+    const idle = () => new Promise(done => { map.once('idle', done); setTimeout(done, PRELOAD_CAP_MS); });
+    const mid = [(NET.source[0] + map.getCenter().lng) / 2, (NET.source[1] + map.getCenter().lat) / 2];
+    const stops = [() => {}, () => map.jumpTo({ center: mid, zoom: 13 }), () => map.jumpTo({ center: NET.source, zoom: 14.6 })];
+    return stops.reduce((chain, stop) => chain.then(() => { stop(); return idle(); }), Promise.resolve());
+  }
+
+  function openingShot() {
+    // problems appear only once the water has reached everywhere, so the opening shows the network alone
+    const LATER = ['cell-fill', 'cell-edge', 'live', 'work-fill', 'work-edge', 'work-label', 'spots'];
+    const done = () => {
+      ready = true; render(); document.body.dataset.ready = '1';
+      if (still) return LATER.forEach(l => map.setLayoutProperty(l, 'visibility', 'visible'));
+      warmTiles();
+      revealProblems(() => setTimeout(() => $('reached').classList.add('gone'), 1800));
+    };
+    if (still) { reach = REACH; return done(); }
+    LATER.forEach(l => map.setLayoutProperty(l, 'visibility', 'none'));
+    map.jumpTo({ center: NET.source, zoom: 14.6 });
+    // camera and water share one curve, so the front of the water stays in frame while the camera pulls back
+    const curve = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    map.fitBounds(BOUNDS, { ...FIT, duration: SPREAD_MS, easing: curve });
+    const counter = $('reached');
+    counter.hidden = false;
+    spread(0, REACH, SPREAD_MS, done, curve, () => {
+      const n = D.filter(d => d.reach <= reach).length;
+      counter.innerHTML = `Вода дошла до <b class="ok">${n}</b> из ${D.length} кварталов`;
+    });
+  }
+
+  // a problem that arrives while the map is open lands the same way as in the opening
+  function ring(items) {
+    if (still) return;
+    const t0 = performance.now();
+    const centre = i => [i.zones.reduce((s, z) => s + byId[z].lon, 0) / i.zones.length, i.zones.reduce((s, z) => s + byId[z].lat, 0) / i.zones.length];
+    const step = now => {
+      const t = now - t0;
+      map.getSource('ripples').setData(fc(items.flatMap(i => [0, 350].map(lag => {
+        const p = Math.max(0, Math.min((t - lag) / RIPPLE_MS, 1)), out = 1 - Math.pow(1 - p, 3);
+        return { type: 'Feature', properties: { r: 6 + out * RIPPLE_PX, a: p > 0 ? .9 * (1 - p) : 0, color: i.color }, geometry: { type: 'Point', coordinates: centre(i) } };
+      }))));
+      if (t < RIPPLE_MS + 350) requestAnimationFrame(step); else map.getSource('ripples').setData(fc([]));
+    };
+    requestAnimationFrame(step);
+    const row = [...$('incidents').querySelectorAll('button[data-k]')].find(b => b.getAttribute('aria-current') === 'true');
+    row?.classList.add('landed');
+  }
+
+  // After the water: the problems land one by one, the worst first. Each one sends a ring out over
+  // its zone, its blocks fill in and its row lights up in the list, while the counter adds it up.
+  const RIPPLE_GAP = 220, RIPPLE_MS = 1100, RIPPLE_PX = 70;
+  function revealProblems(done) {
+    const rank = c => ({ '#D23A2A': 0, '#C9820A': 1, '#6B7A7D': 2 }[c] ?? 3);
+    // solved ones land last, in blue, so the city ends on what has already been fixed
+    const problems = board().rows.filter(i => !i.done).sort((a, b) => rank(a.color) - rank(b.color));
+    const items = [...problems, ...feed().filter(i => i.done && i.zones.length)];
+    const centre = i => [i.zones.reduce((s, z) => s + byId[z].lon, 0) / i.zones.length, i.zones.reduce((s, z) => s + byId[z].lat, 0) / i.zones.length];
+    const shown = [];
+    map.setFilter('cell-fill', ['in', ['get', 'id'], ['literal', []]]);
+    map.setFilter('cell-edge', ['in', ['get', 'id'], ['literal', []]]);
+    ['cell-fill', 'cell-edge'].forEach(l => map.setLayoutProperty(l, 'visibility', 'visible'));
+    const rows = [...$('incidents').querySelectorAll('button[data-k]')];
+    rows.forEach(r => r.classList.add('waiting'));
+    const t0 = performance.now();
+    const step = now => {
+      const t = now - t0;
+      const landed = Math.min(items.length, Math.floor(t / RIPPLE_GAP) + 1);
+      if (landed > shown.length) {
+        shown.push(...items.slice(shown.length, landed));
+        const zones = shown.flatMap(i => i.zones);
+        map.setFilter('cell-fill', ['in', ['get', 'id'], ['literal', zones]]);
+        map.setFilter('cell-edge', ['in', ['get', 'id'], ['literal', zones]]);
+        rows.forEach(r => { const i = board().rows[+r.dataset.k]; if (shown.includes(i) || shown.some(s => s.key === i?.key)) r.classList.replace('waiting', 'landed'); });
+        const open = shown.filter(i => !i.done).length, fixed = shown.length - open;
+        $('reached').innerHTML = `На карте <b>${open}</b> ${plural(open, 'проблема', 'проблемы', 'проблем')}` + (fixed ? `, <b class="ok">${fixed}</b> ${plural(fixed, 'решена', 'решены', 'решено')} за сутки` : '');
+      }
+      map.getSource('ripples').setData(fc(shown.map((i, k) => {
+        const p = Math.min((t - k * RIPPLE_GAP) / RIPPLE_MS, 1), out = 1 - Math.pow(1 - p, 3);
+        return { type: 'Feature', properties: { r: 6 + out * RIPPLE_PX, a: .9 * (1 - p), color: i.color }, geometry: { type: 'Point', coordinates: centre(i) } };
+      })));
+      if (t < (items.length - 1) * RIPPLE_GAP + RIPPLE_MS) return requestAnimationFrame(step);
+      map.setFilter('cell-fill', null); map.setFilter('cell-edge', null);
+      for (const l of ['live', 'work-fill', 'work-edge', 'work-label', 'spots']) map.setLayoutProperty(l, 'visibility', 'visible');
+      map.getSource('ripples').setData(fc([]));
+      rows.forEach(r => r.classList.remove('waiting', 'landed'));
+      done();
+    };
+    requestAnimationFrame(step);
+  }
+
+  // water spreads out from the pumping station along the real street distance
+  let reach = 0;
+  function spread(from, to, ms, done, curve = k => 1 - Math.pow(1 - k, 2), tick) {
+    const t0 = performance.now();
+    const step = now => {
+      const k = still ? 1 : Math.min((now - t0) / ms, 1);
+      reach = from + (to - from) * curve(k); render(); tick?.();
+      k < 1 ? requestAnimationFrame(step) : done && done();
+    };
+    requestAnimationFrame(step);
+  }
+  function flow() {
+    if (still) return;
+    const steps = [[0, 3, 2], [.5, 3, 1.5], [1, 3, 1], [1.5, 3, .5], [2, 3, 0], [0, .5, 2, 2.5], [0, 1, 2, 2], [0, 1.5, 2, 1.5], [0, 2, 2, 1], [0, 2.5, 2, .5]];
+    let i = 0;
+    // 160 ms keeps the flow readable and the laptop cool; nothing runs in a background tab
+    setInterval(() => { if (!document.hidden) map.setPaintProperty('bubbles', 'line-dasharray', steps[i++ % steps.length]); }, 160);
+  }
+
+  const inList = list => ['in', ['get', 'id'], ['literal', list]];
+  const OTHERS = D.map(d => d.id).filter(id => !DRY.includes(id));
+  const ONLY_DRY = ['all', ...OTHERS.map(id => ['!', ['in', id, ['get', 'feeds']]])];
+  const FEEDS_LEAK = ['in', LEAK, ['get', 'feeds']];
+
+  function render() {
+    const shut = mode === 'outage' && T >= CLOSED_AT && state !== 'fixed';
+    const cut = shut && state !== 'fixing';
+    const night = mode === 'loss';
+
+    wetTo('segs', reach); wetTo('streets', reach);
+    map.setFilter('pipe-water', cut ? ['!', ONLY_DRY] : null);
+    map.setFilter('street-water', cut ? ['!', ONLY_DRY] : null);
+    map.setFilter('dry', cut ? ONLY_DRY : ['literal', false]);
+    const mains = ['<', ['get', 'tier'], 4];
+    map.setFilter('bubbles', !ready ? ['literal', false] : night ? ['all', mains, FEEDS_LEAK] : cut ? ['all', mains, ['!', ONLY_DRY]] : mains);
+    map.setFilter('arrows', !ready || night ? ['literal', false] : ['==', ['get', 'tier'], 1]);
+    const wet = ['case', ['boolean', ['feature-state', 'wet'], false], night ? .4 : 1, 0];
+    map.setPaintProperty('pipe-water', 'line-opacity', wet);
+    map.setPaintProperty('street-water', 'line-opacity', wet);
+    map.setPaintProperty('case', 'line-color', night ? '#0C1719' : '#FFFFFF');
+    map.setPaintProperty('empty', 'line-color', night ? '#2A3F44' : '#C3CDCF');
+    map.setPaintProperty('bubbles', 'line-color', night ? '#8BE8F5' : '#D6F7FB');
+    map.setPaintProperty('nodes', 'circle-stroke-color', ['match', ['get', 'id'], 'valve', shut ? '#D23A2A' : '#0A7F97', night ? '#0C1719' : '#fff']);
+
+    const lpd = ['match', ['get', 'id'], ...D.flatMap(d => [d.id, d.lpd]), 0];
+    const isPicked = ['==', ['get', 'id'], picked.id];
+    const isLeak = ['==', ['get', 'id'], LEAK];
+    if (mode === 'quality') {
+      const on = qState === 'alert';
+      map.setPaintProperty('cell-fill', 'fill-color', '#D23A2A');
+      map.setPaintProperty('cell-fill', 'fill-opacity', ['case', ['all', inList(BOIL), ['literal', on]], .16, 0]);
+      map.setPaintProperty('cell-edge', 'line-color', '#D23A2A');
+      map.setPaintProperty('cell-edge', 'line-width', 2);
+      map.setPaintProperty('cell-edge', 'line-opacity', ['case', ['all', inList(BOIL), ['literal', on]], 1, 0]);
+    } else if (mode === 'overview') {
+      const shown = feed().filter(i => !area || i.district === area);
+      const color = shown.length ? ['match', ['get', 'id'], ...[...new Map(shown.flatMap(i => i.zones.map(z => [z, i.color]))).entries()].flat(), '#000'] : '#000';
+      const any = shown.length ? inList(shown.flatMap(i => i.zones)) : ['literal', false];
+      map.setPaintProperty('cell-fill', 'fill-color', color);
+      map.setPaintProperty('cell-fill', 'fill-opacity', ['case', any, .3, 0]);
+      map.setPaintProperty('cell-edge', 'line-color', color);
+      map.setPaintProperty('cell-edge', 'line-width', 1.5);
+      map.setPaintProperty('cell-edge', 'line-opacity', ['case', any, 1, 0]);
+    } else if (mode === 'info') {
+      map.setPaintProperty('cell-fill', 'fill-color', incident.color);
+      map.setPaintProperty('cell-fill', 'fill-opacity', ['case', inList(incident.zones), .2, 0]);
+      map.setPaintProperty('cell-edge', 'line-color', incident.color);
+      map.setPaintProperty('cell-edge', 'line-width', 2);
+      map.setPaintProperty('cell-edge', 'line-opacity', ['case', inList(incident.zones), 1, 0]);
+    } else if (mode === 'use') {
+      map.setPaintProperty('cell-fill', 'fill-color', ['interpolate', ['linear'], lpd, 160, '#DCEFF2', 225, '#6FB8C6', 290, '#075E70']);
+      map.setPaintProperty('cell-fill', 'fill-opacity', ['case', isPicked, .85, .6]);
+      map.setPaintProperty('cell-edge', 'line-color', ['case', isPicked, '#0F1C1F', '#FFFFFF']);
+      map.setPaintProperty('cell-edge', 'line-width', ['case', isPicked, 2.5, 1.5]);
+      map.setPaintProperty('cell-edge', 'line-opacity', 1);
+    } else if (night) {
+      map.setPaintProperty('cell-fill', 'fill-color', '#E5533F');
+      map.setPaintProperty('cell-fill', 'fill-opacity', ['case', isLeak, .28, 0]);
+      map.setPaintProperty('cell-edge', 'line-color', ['case', isLeak, '#E5533F', '#2B4248']);
+      map.setPaintProperty('cell-edge', 'line-width', ['case', isLeak, 2.5, 1]);
+      map.setPaintProperty('cell-edge', 'line-opacity', 1);
+    } else {
+      const dryOn = shut && T >= CLOSED_AT + 15;
+      const color = '#D23A2A';
+      const shown = ['all', inList(DRY), ['literal', dryOn]];
+      map.setPaintProperty('cell-fill', 'fill-color', color);
+      map.setPaintProperty('cell-fill', 'fill-opacity', ['case', shown, .2, 0]);
+      map.setPaintProperty('cell-edge', 'line-color', color);
+      map.setPaintProperty('cell-edge', 'line-width', 2);
+      map.setPaintProperty('cell-edge', 'line-opacity', ['case', shown, 1, 0]);
+    }
+
+    map.setFilter('reports', mode === 'info' && incident.key === 'weak' ? ['==', ['get', 'kind'], 'weak']
+      : mode !== 'outage' || state === 'fixed' ? ['literal', false] : ['all', ['<=', ['get', 't'], T], ['==', ['get', 'kind'], 'dry']]);
+    map.setPaintProperty('area-dim', 'fill-color', night ? '#0C1719' : '#F3F6F6');
+    map.setPaintProperty('area-hover', 'fill-opacity', hovered && hovered !== area ? ['case', ['==', ['get', 'name'], hovered], .1, 0] : 0);
+    map.setPaintProperty('area-label', 'text-color', night ? '#DCE7E9' : '#0F1C1F');
+    map.setPaintProperty('area-label', 'text-halo-color', night ? '#0C1719' : '#fff');
+    map.setPaintProperty('area-label', 'text-opacity', area ? ['case', ['==', ['get', 'name'], area], 0, .8] : map.getZoom() < 13.5 ? 1 : 0);
+    const open = tab === 'now' && incident;
+    $('back').hidden = !(open || area) || mode === 'rural';
+    $('back').firstChild.textContent = open ? '← Все проблемы' : '← Весь город';
+    $('up').hidden = !open;
+    $('up').textContent = `← Все проблемы, ${areaName()}`;
+    map.setPaintProperty('area-dim', 'fill-opacity', area ? ['case', ['==', ['get', 'name'], area], 0, .78] : 0);
+    map.setPaintProperty('area-edge', 'line-color', night ? '#3A5257' : area ? ['case', ['==', ['get', 'name'], area], '#0F1C1F', '#7B898C'] : '#7B898C');
+    map.setPaintProperty('area-edge', 'line-width', area ? ['case', ['==', ['get', 'name'], area], 2.5, 1.2] : 1.2);
+    map.setPaintProperty('area-edge', 'line-dasharray', area ? [1, 0] : [3, 2]);
+    map.setPaintProperty('area-edge', 'line-opacity', area ? 1 : hovered ? ['case', ['==', ['get', 'name'], hovered], 1, 0] : 0);
+    const n = REPORTS.filter(r => r.properties.kind === 'dry' && r.properties.t <= T).length;
+    tags.valve.hidden = mode !== 'outage' || (!shut && state !== 'fixed');
+    tags.valve.classList.toggle('ok', state === 'fixed');
+    tags.valve.innerHTML = state === 'fixed' ? 'задвижка открыта<small>бригада Б-3, 09:02</small>'
+      : state === 'arrived' || state === 'fixing' ? 'бригада на месте<small>задвижка закрыта с 05:52</small>' : 'задвижка закрыта<small>с 05:52</small>';
+    tags.dry.hidden = !(mode === 'outage' && shut && T >= CLOSED_AT + 15);
+    tags.dry.innerHTML = `нет воды<small>${DRY.length} ${plural(DRY.length, 'зона', 'зоны', 'зон')} · ${n} ${plural(n, 'жалоба', 'жалобы', 'жалоб')}</small>`;
+    tags.info.hidden = mode !== 'info';
+    if (mode === 'info') {
+      const z = incident.zones.map(id => byId[id]);
+      tags.info.at = [z.reduce((s, d) => s + d.lon, 0) / z.length, z.reduce((s, d) => s + d.lat, 0) / z.length];
+      tags.info.style.color = { '#6B7A7D': 'var(--ink)', '#D23A2A': 'var(--dry)', '#0A7F97': 'var(--water)' }[incident.color] || '';
+      tags.info.innerHTML = `${(incident.tag || incident.title).toLowerCase()}<small>${incident.label || zoneList(incident.zones)} · ${incident.when}</small>`;
+      tags.info.put();
+    }
+    tags.leak.hidden = !night;
+    tags.plant.hidden = mode === 'use' || mode === 'rural';
+    tags.boil.hidden = !(mode === 'quality' && qState === 'alert');
+    map.getSource('samples')?.setData(fc(mode !== 'quality' ? [] : SAMPLES.map(sm => { const v = sampleVals(sm); return { type: 'Feature', properties: { ok: sampleOk(sm), label: I18N.tr(`${String(v.cl).replace('.', ',')} мг/л`) }, geometry: { type: 'Point', coordinates: sm.at } }; })));
+    D.forEach(d => { tags['use-' + d.id].hidden = mode !== 'use' || !inArea(d); });
+
+    $('fact').style.width = (Math.max(0, Math.min(T, CLOSED_AT) - 360) / 1440 * 100) + '%';
+    $('clock').innerHTML = hhmm(state === 'fixed' ? FIXED_AT : T) + `<small>${T === NOW ? 'сейчас' : 'повтор'}</small>`;
+    if (mode === 'outage') outagePanel(n, shut);
+    if (mode === 'use') usePanel();
+    if (night) lossPanel();
+    if (mode === 'info') infoPanel();
+    if (mode === 'overview') overviewPanel();
+    drawIncidents();
+    if (mode === 'quality') qualityPanel();
+    if (mode === 'rural') ruralPanel();
+  }
+
+  function panel(say, why, acts, detail) {
+    $('say').innerHTML = say;
+    // each sentence its own node, so the language switch translates them one by one
+    $('why').replaceChildren(...[].concat(why).flatMap((t, i) => [i ? ' ' : '', Object.assign(document.createElement('span'), { textContent: t })]));
+    const key = acts.map(a => a.label + a.off + a.cls).join('|');
+    if ($('acts').dataset.key !== key) {
+      $('acts').dataset.key = key;
+      $('acts').innerHTML = acts.map((a, i) => `<button class="${i === 0 ? 'main ' + (a.cls || '') : ''}" data-i="${i}" ${a.off ? 'disabled' : ''}>${a.label}</button>`).join('');
+      $('acts').querySelectorAll('button').forEach(b => b.onclick = () => acts[+b.dataset.i].run());
+    }
+    if ($('detail').dataset.html !== detail) { $('detail').innerHTML = detail; $('detail').dataset.html = detail; }
+  }
+  const rows = (list, cls = '') => `<div class="rows ${cls}">${list.map(([k, v, c]) => `<div><span>${k}</span><span class="${c || ''}">${v}</span></div>`).join('')}</div>`;
+  function tg(who, msg) { $('tgWho').textContent = who; $('tgText').textContent = msg; $('tg').hidden = false; }
+
+  function outagePanel(n, shut) {
+    const fixed = state === 'fixed';
+    const notify = { label: `Написать ${fmt(DRY_HOMES)} семьям`, off: !shut && !fixed, run: () => tg(`Сообщение в боте жителям ${DRY_LIST}`, fixed
+      ? 'Вода снова есть с 09:02. Причина была в закрытой задвижке. Если у вас всё ещё нет воды, нажмите «Воды нет».'
+      : 'В вашем доме нет воды с 06:00 из-за закрытой задвижки. Бригада выезжает, ориентир до 10:00. Мы напишем, когда вода пойдёт.') };
+    const power = { label: 'Проверить свет на станции', run: () => tg('Барки Точик, подстанция Сино-2', 'Отключений сегодня не было. Станция и насосы второго подъёма на питании с 00:00 без перерывов.') };
+    const lab = { label: 'Взять пробу воды', off: !fixed, run: () => tg('Заявка в лабораторию', `После простоя: проба хлора и мутности в ${DRY_LIST} сегодня до 14:00.`) };
+    const water = { label: 'Подвезти воду', off: !shut, run: () => tg('Заявка на водовоз', `2 машины по 10 м³ к школам и поликлинике ${DRY.slice(0, 2).join(' и ')}, к 10:00.`) };
+    let main;
+    if (fixed) main = { label: 'Отчёт за утро', cls: 'ok', run: () => tg('Отчёт за 16 декабря', `Без воды ${DRY.length} ${plural(DRY.length, 'зона', 'зоны', 'зон')}, ${fmt(DRY_HOMES)} семей, 3 ч 10 мин. Причина: задвижка закрыта при плановых работах и не открыта. Жалоб: ${n}. Бригада Б-3 от вызова до воды 22 минуты.`) };
+    else if (state === 'crew') main = { label: 'Бригада Б-3 в пути', off: true };
+    else if (state === 'arrived' || state === 'fixing') main = { label: 'Задвижка открыта', cls: 'ok', off: state === 'fixing', run: openValve };
+    else main = { label: 'Отправить бригаду к задвижке', off: !shut || T !== NOW, run: () => { state = 'crew'; render(); driveCrew(); } };
+
+    const say = fixed ? `В <b class="ok">${DRY_LIST}</b> вода пошла в 09:02.`
+      : !shut ? 'Сеть работает. Вода идёт во все кварталы по графику.'
+      : n ? `В <b>${DRY_LIST}</b> нет воды. Одна закрытая задвижка перекрыла всю ветку.` : 'За задвижкой давление упало до нуля.';
+    const why = fixed ? 'Бригада Б-3 открыла задвижку. Без воды кварталы простояли 3 часа 10 минут.'
+      : !shut ? `${hhmm(T)}. Станция подаёт воду, давление на узлах в норме.`
+      : n ? `Станция работает, соседние кварталы воду получают, значит дело в ветке. ${n} ${plural(n, 'жалоба', 'жалобы', 'жалоб')} с 06:14, за задвижкой ${fmt(DRY_HOMES)} семей. Вода ориентировочно к 10:00.`
+      : 'Жители ещё не жаловались. Трубы за задвижкой пустеют.';
+
+    const log = [[CLOSED_AT - 52, 'Самотечная станция: подача по графику'], [CLOSED_AT, 'Датчик за задвижкой: давление 0 бар'],
+      [firstReport, 'Первая жалоба из бота: «воды нет»'], [420, 'Жалоб 10, все из одной ветки'], [480, `Жалоб ${REPORTS.filter(r => r.properties.kind === 'dry' && r.properties.t <= 480).length}, Хуснообод жалуется на напор`]]
+      .filter(([t]) => t <= T);
+    if (state !== 'closed') log.push([NOW, 'Бригада Б-3 выехала']);
+    if (state === 'arrived' || state === 'fixing' || fixed) log.push([NOW + 20, 'Бригада на месте']);
+    if (fixed) log.push([FIXED_AT, 'Задвижка открыта, давление 3,6 бар']);
+
+    const diag = rows([
+      ['Самотечная станция', 'подача в норме', 'good'],
+      ['Давление на выходе', '4,1 бар', 'good'],
+      ['Давление за задвижкой', shut && state !== 'fixing' ? '0 бар' : '3,6 бар', shut && state !== 'fixing' ? 'bad' : 'good'],
+      ['Электричество', 'без отключений', 'good'],
+      ['Хлор на выходе', '0,4 мг/л', 'good'],
+      ['Напор в Хуснообод', '1,2 бар, до 5 этажа', 'warn']]);
+    const heads = { label: 'Вечерняя вода: за 30 минут', run: () => tg('Слесарь открыл задвижку, бот пишет жителям сам', `Вода в ${DRY_LIST} пойдёт в 18:00, через 30 минут. Наберите запас: подача до 22:00.`) };
+    panel(say, why, [main, notify, water, heads, power, lab],
+      `<h2>Диагностика сети <small>${hhmm(fixed ? FIXED_AT : T)}</small></h2>${diag}<h2>Журнал</h2>${rows(log.reverse().map(([t, s]) => [hhmm(t), s]), 'log')}`);
+    $('detail').querySelector('.log > div')?.classList.add('new');
+  }
+
+  const RANK_ROWS = 8;
+  let rankOpen = false;
+  function usePanel() {
+    const D = zonesHere();
+    if (!D.includes(picked)) picked = D[0];
+    const avg = cityLpd(), low = lowest(), top = D.reduce((a, b) => a.lpd > b.lpd ? a : b), kpi = kpiBlock();
+    const metered = Math.round(D.reduce((s, d) => s + d.metered * d.homes, 0) / D.reduce((s, d) => s + d.homes, 0) * 100);
+    const saved = (picked.lpd - low.lpd) * picked.people / 1000;
+    const max = 300;
+    const sorted = [...D].sort((a, b) => b.lpd - a.lpd);
+    const visible = rankOpen ? sorted : sorted.filter((d, k) => k < RANK_ROWS || d === picked);
+    const rank = visible.map(d => `<div data-id="${d.id}" class="${d === picked ? 'on' : ''}"><span>${d.id}</span>
+      <span class="mark" style="--at:${SINGAPORE / max * 100}%"><i style="width:${d.lpd / max * 100}%"></i></span><span>${d.lpd} л</span></div>`).join('');
+    panel(`${areaName()} тратит <b class="ok">${avg} литров</b> на человека в сутки. В Сингапуре ${SINGAPORE}.`,
+      `Больше всех ${top.id}, ${top.lpd} л. Счётчик стоит у ${metered}% квартир, остальные платят по норме и свой расход не видят.`,
+      [{ label: 'Что получит житель в боте', cls: 'ink', run: () => tg('Сообщение в боте, семья из 92 мкр', 'Вчера ваша семья потратила 1,4 м³ воды. Это на 23% больше, чем у похожих семей в вашем доме. Больше всего ушло с 19 до 21 часа.') },
+       { label: `${picked.id} как ${low.id}`, off: saved <= 0, run: () => tg(`Если ${picked.id} будет тратить как ${low.id}`, `Экономия ${fmt(saved)} м³ в сутки, это ${fmt(saved * 365 * TARIFF)} сомони в год. Первый шаг: счётчики в ${fmt(picked.homes * (1 - picked.metered))} квартирах без них.`) },
+       { label: 'Квартальный отчёт КПЭ', run: () => tg('Отчёт для руководства', kpi.report) },
+       { label: 'Ступенчатый тариф', run: () => tg('Как в Пекине: цена растёт со ступенью', `До 150 л на человека 2,60 сомони за м³, выше 150 л 3,90, выше 250 л 5,20. Для ${picked.id} счёт семьи из 5 человек: ${fmt(tierBill(picked.lpd))} сомони в месяц вместо ${fmt(picked.lpd * 5 * 30 / 1000 * TARIFF)}.`) }],
+      `<h2>Литры на человека в сутки <small>черта: Сингапур</small></h2><div class="rows rank">${rank}</div>` +
+      (sorted.length > RANK_ROWS ? `<button class="unfold" data-unfold>${rankOpen ? 'Свернуть' : `Показать все ${sorted.length} кварталов`}</button>` : '') + kpi.html);
+    const unfold = $('detail').querySelector('[data-unfold]');
+    if (unfold) unfold.onclick = () => { rankOpen = !rankOpen; render(); };
+    balance();
+    $('detail').querySelectorAll('.rank > div').forEach(r => r.onclick = () => { picked = byId[r.dataset.id]; map.easeTo({ center: [picked.lon, picked.lat], duration: 400 }); render(); });
+    curve();
+  }
+  function tierBill(lpd) {
+    const m3 = l => l * 5 * 30 / 1000;
+    return m3(Math.min(lpd, 150)) * 2.6 + m3(Math.max(0, Math.min(lpd, 250) - 150)) * 3.9 + m3(Math.max(0, lpd - 250)) * 5.2;
+  }
+
+  // the utility's own 14 KPIs (okd.tj quarterly report, Apr-Jun 2026); values here come from the demo model
+  function kpiBlock() {
+    const D = zonesHere();
+    const used = D.reduce((s, d) => s + d.lpd * d.people / 1000, 0), pumped = used / (1 - LOSS_SHARE);
+    const paid = D.reduce((s, d) => s + d.lpd * d.people / 1000 * d.paid, 0);
+    const homes = D.reduce((s, d) => s + d.homes, 0), pct = v => Math.round(v * 100) + '%';
+    const hours = D.reduce((s, d) => s + d.hours * d.homes, 0) / homes;
+    const meteredLpd = Math.round(D.reduce((s, d) => s + d.lpd * d.metered * d.people, 0) / D.reduce((s, d) => s + d.metered * d.people, 0) * .86);
+    const worst = D.reduce((a, b) => a.hours < b.hours ? a : b);
+    const none = 'нужны данные', k = (n, name, v, c) => [`<span class="kn">${n}</span> ${name}`, v, c];
+    return { report: `${areaName()}, ноябрь. КПЭ-1 ${hours.toFixed(1).replace('.', ',')} ч в сутки, КПЭ-3 недоходная вода ${pct(1 - paid / pumped)}, КПЭ-6 собираемость ${pct(D.reduce((s, d) => s + d.paid * d.homes, 0) / homes)}, КПЭ-10 счётчики ${pct(D.reduce((s, d) => s + d.metered * d.homes, 0) / homes)}. Меньше всех часов с водой: ${worst.id}, ${worst.hours} ч.`,
+      html: `<details class="kpis"><summary>14 показателей Водоканала за ноябрь <small>их сейчас считают вручную раз в квартал</small></summary>${rows([
+        k(1, 'Непрерывность подачи', hours.toFixed(1).replace('.', ',') + ' ч/сут', hours < 16 ? 'warn' : 'good'),
+        k(2, 'Качество воды', '96% проб в норме', 'good'),
+        k(3, 'Недоходная вода', pct(1 - paid / pumped), 'bad'),
+        k(4, 'Энергоэффективность, вода', none),
+        k(5, 'Энергоэффективность, стоки', none),
+        k(6, 'Собираемость', pct(D.reduce((s, d) => s + d.paid * d.homes, 0) / homes), 'warn'),
+        k(7, 'Покрытие расходов', none),
+        k(8, 'Персонал', none),
+        k(9, 'Качество услуг', '22 мин до бригады', 'good'),
+        k(10, 'Уровень измерения', pct(D.reduce((s, d) => s + d.metered * d.homes, 0) / homes), 'warn'),
+        k(11, 'Замена и возраст счётчиков', none),
+        k(12, 'Охват абонентов', '97%', 'good'),
+        k(13, 'Литры на человека со счётчиком', meteredLpd + ' л', 'warn'),
+        k(14, 'Инфраструктурные потери', pct(LOSS_SHARE), 'bad')], 'kpi')}</details>` };
+  }
+
+  function qualityPanel() {
+    const alert = qState === 'alert', fam = BOIL.reduce((s, id) => s + byId[id].homes, 0);
+    const main = qState === 'alert' ? { label: 'Повторная проба в 82 и 92 мкр', cls: 'ink', run: () => { qState = 'retest'; render(); tg('Лаборатория, 14:10', 'Повторная проба: хлор 0,36 мг/л, мутность 1,2 NTU. В норме.'); } }
+      : qState === 'retest' ? { label: 'Снять «кипятите воду»', cls: 'ok', run: () => { qState = 'clear'; render(); tg(`Сообщение в боте ${fmt(fam)} семьям`, 'Воду снова можно пить из-под крана. Повторная проба в 14:10 в норме: хлор 0,36 мг/л, мутность 1,2 NTU.'); } }
+      : { label: 'Предупреждение снято в 14:15', off: true };
+    panel(alert ? 'В 82 и 92 мкр <b>кипятите воду</b>. После прорыва трубы вода мутная и почти без хлора.'
+        : qState === 'retest' ? 'Повторная проба в 82 и 92 мкр <b class="ok">в норме</b>. Предупреждение можно снимать.' : 'В 82 и 92 мкр вода <b class="ok">в норме</b> по последним пробам.',
+      alert ? 'Мутность 4,8 NTU при норме до 2,6, свободный хлор 0,1 мг/л при норме 0,3–0,5. Остальные точки отбора в норме.' : 'Так же работают карты «кипятите воду» в Торонто и Толидо: зона, точки проб, предупреждение снимают только после повторной пробы.',
+      [main,
+       { label: `Предупредить ${fmt(fam)} семей`, off: !alert, run: () => tg(`Сообщение в боте жителям 82 и 92 мкр`, 'Кипятите воду для питья и готовки. После ремонта трубы вода может быть грязной. Мы напишем, когда повторная проба будет в норме.') },
+       { label: 'Школы и больницы в зоне', off: !alert, run: () => tg('Отдельное оповещение', 'Школа № 64, детский сад № 112, поликлиника № 6: питьевую воду привезут к 10:00.') },
+       { label: 'Сели и паводки', run: () => tg('Весной то же самое после селей', 'В первой половине 2026 года в стране прошло 123 селя. После каждого бот может закрывать зону «кипятите воду», пока лаборатория не даст норму.') }],
+      `<h2>Точки отбора проб <small>сегодня, 08:30</small></h2>${rows(SAMPLES.map(sm => { const v = sampleVals(sm); return [sm.id, `хлор ${String(v.cl).replace('.', ',')} · ${String(v.ntu).replace('.', ',')} NTU`, sampleOk(sm) ? 'good' : 'bad']; }))}`);
+  }
+
+  function ruralPanel() {
+    const work = V.filter(v => !v.down), down = V.filter(v => v.down).sort((a, b) => b.down - a.down);
+    const pay = V.reduce((s, v) => s + v.days * RATE, 0);
+    panel(`Вокруг Куляба работают <b class="ok">${work.length} систем из ${V.length}</b>. В ${down[0].name} воды нет ${down[0].down} ${plural(down[0].down, 'день', 'дня', 'дней')}.`,
+      'Каждый день жители жмут в боте «вода есть» или «воды нет». Оператор кишлака получает деньги только за дни, когда вода была. Сломалось и не чинит — не получает.',
+      [{ label: paidOut ? 'Выплаты за ноябрь отправлены' : `Выплатить операторам ${fmt(pay)} сомони`, cls: 'ok', off: paidOut, run: () => { paidOut = true; render(); tg('Выплаты за ноябрь', `${V.length} операторов, ${fmt(V.reduce((s, v) => s + v.days, 0))} подтверждённых дней по ${RATE} сомони. Меньше всех получат операторы ${down.map(v => v.name).slice(0, 3).join(', ')}.`); } },
+       { label: `Мастера в ${down[0].name}`, run: () => tg(`Заявка в районную службу`, `${down[0].name}, ${down[0].homes} дворов, воды нет ${down[0].down} дн. Последнее «вода есть» в боте: ${down[0].down} дн. назад. Оператор: ${down[0].operator}.`) },
+       { label: 'Проба воды в кишлаках', run: () => tg('План проб на декабрь', `По одной пробе в ${work.length} работающих системах. Хватит двух выездов лаборатории: север и юг района.`) }],
+      `<h2>Дни с водой в ноябре <small>подтверждено жителями</small></h2><div class="rows rank">${[...V].sort((a, b) => a.days - b.days).map(v => `<div data-name="${v.name}"><span>${v.name}</span><span><i class="${v.down ? 'bad' : ''}" style="width:${v.days / 30 * 100}%"></i></span><span>${v.days} дн.</span></div>`).join('')}</div>`);
+    $('detail').querySelectorAll('.rank > div').forEach(r => r.onclick = () => { const v = V.find(x => x.name === r.dataset.name); map.easeTo({ center: [v.lon, v.lat], zoom: 13, duration: 500 }); });
+  }
+
+  function lossPanel() {
+    const ranked = [...zonesHere()].sort((a, b) => b.nightRatio - a.nightRatio).slice(0, 7);
+    panel(`В 3 часа ночи <b>${LEAK}</b> тратит почти столько же воды, сколько днём.`,
+      'С 02:00 до 04:00 город спит, и расход падает в 4–5 раз. Здесь он упал на 6%. Так утечку под землёй ищут в Копенгагене: по ночному минимуму.',
+      [{ label: leakSent ? 'Слухачи выедут в 23:00' : 'Отправить слухачей в 91 мкр', off: leakSent, run: () => { leakSent = true; render();
+          tg('Заявка бригаде поиска утечек', `${LEAK}, ночной расход 41 м³/ч при норме 9. Пройти с акустическим прибором улицы вокруг квартала, начать в 23:00.`); } },
+       { label: 'Цена этой утечки', run: () => { const lost = 32 * 24; tg('Одна утечка в 91 мкр', `Лишние 32 м³ в час: ${fmt(lost)} м³ в сутки и ${fmt(lost * TARIFF * 30)} сомони в месяц. Этой водой можно поить ${fmt(lost * 1000 / cityLpd())} человек.`); } },
+       { label: 'Квартиры без счётчика', run: () => tg('Счётчики', `Без счётчика ${fmt(D.reduce((s, d) => s + d.homes * (1 - d.metered), 0))} квартир. Их расход видно только как разницу между подачей станции и оплатой, поэтому потери и воровство не отличить от утечки.`) }],
+      `<h2>Ночной расход к дневному <small>02:00–04:00</small></h2><div class="rows rank">${ranked.map(d => `<div data-id="${d.id}"><span>${d.id === LEAK ? '<b>' + d.id + '</b>' : d.id}</span><span><i class="${d.nightRatio > .5 ? 'bad' : ''}" style="width:${d.nightRatio * 100}%"></i></span><span>${Math.round(d.nightRatio * 100)}%</span></div>`).join('')}</div>`);
+    $('detail').querySelectorAll('.rank > div').forEach(r => r.onclick = () => { const d = byId[r.dataset.id]; map.easeTo({ center: [d.lon - .004, d.lat], duration: 400 }); });
+    balance();
+  }
+
+  function infoPanel() {
+    const tone = { '#C9820A': 'warn', '#6B7A7D': 'plain', '#0A7F97': 'ok' }[incident.color];
+    panel(tone ? incident.say.replace('<b>', `<b class="${tone}">`) : incident.say, incident.why,
+      incident.acts.map(([label, who, msg], i) => ({ label, cls: i === 0 ? 'ink' : '', run: () => who === 'url' ? window.open(msg, '_blank') : tg(who, msg) })),
+      sent(incident) + workLog(incident) + `<h2>Зоны <small>${incident.when}</small></h2>${rows(incident.zones.map(id => [id, fmt(incident.homes ?? byId[id].homes) + ' квартир']))}`);
+  }
+
+  // one line per resident with a thumbnail; a click shows that spot on the map
+  const SENT_SHOWN = 5;
+  const escHtml = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function sent(i) {
+    const items = (i.evidence || []).filter(e => e.photo || e.note || e.lat != null);
+    if (!items.length) return '';
+    const row = (e, n) => `<li><button type="button" data-spot="${n}"${n >= SENT_SHOWN ? ' hidden' : ''}><time>${clock(e.at)}</time>
+      <span ${e.note ? 'translate="no"' : ''}>${e.note ? escHtml(e.note) : 'без комментария'}</span>${e.photo ? `<img src="${escHtml(e.photo)}" alt="" loading="lazy">` : '<i></i>'}</button></li>`;
+    const more = items.length - SENT_SHOWN;
+    return `<h2>Жители прислали <small>${items.length}</small></h2><ol class="sent">${items.map(row).join('')}</ol>${more > 0
+      ? `<button type="button" class="more" data-more>ещё ${more}</button>` : ''}`;
+  }
+
+  function workLog(i) {
+    if (!i.work?.length) return '';
+    return `<h2>Ход работ <small>${i.crew || ''}</small></h2><ol class="worklog">${i.work.map(w => `<li><time>${clock(w.at)}</time><span>${stepText(w)}</span>${w.photo
+      ? `<a href="${w.photo}" target="_blank" rel="noopener"><img src="${w.photo}" alt="" loading="lazy"></a>` : ''}</li>`).join('')}</ol>`;
+  }
+
+  function overviewPanel() {
+    const shown = feed().filter(i => !area || i.district === area);
+    const count = color => shown.filter(i => i.color === color).length;
+    const red = count('#D23A2A'), orange = count('#C9820A'), planned = count('#6B7A7D'), live = shown.filter(i => i.live && !i.done).length;
+    const parts = [red && [`${red} ${plural(red, 'место', 'места', 'мест')} без воды или с грязной водой`, ''],
+      orange && [`${orange} с напором или утечкой`, 'warn'], planned && [`${planned} с плановыми работами`, '']].filter(Boolean);
+    const say = parts.length ? `${areaName()}: <b class="${parts[0][1]}">${parts[0][0]}</b>${parts.slice(1).map(([t]) => ', ' + t).join('')}.`
+      : `${areaName()}: <b class="ok">всё спокойно</b>, открытых происшествий нет.`;
+    panel(say, shown.some(i => !i.done) ? `${live ? `${live} из них прислали жители через бот прямо сейчас. ` : ''}Нажмите строку в списке или зону на карте, чтобы открыть происшествие и что с ним делать.`
+      : 'Как только житель пожалуется в боте, счётчик покажет падение давления или диспетчер примет звонок, проблема появится здесь и на карте.', [], '');
+  }
+
+  // the list scrolls inside its box; say how many rows are still below so nobody misses them
+  function scrollHint() {
+    const box = $('incidents'), bottom = box.scrollTop + box.clientHeight;
+    const below = [...box.querySelectorAll('button[data-k]')].filter(b => b.offsetTop + b.offsetHeight / 2 > bottom).length;
+    box.classList.toggle('below', below > 0);
+    $('scrollHint').hidden = !below || box.hidden;
+    $('scrollHint').textContent = `ниже ещё ${below} ${plural(below, 'строка', 'строки', 'строк')}, прокрутите список`;
+  }
+
+  function drawIncidents() {
+    const box = $('incidents');
+    box.hidden = $('kinds').hidden = tab !== 'now';
+    box.onscroll = scrollHint;
+    if (box.hidden) return scrollHint();
+    const { rows, count } = board();
+    $('kinds').innerHTML = Object.entries(VIEWS).filter(([v]) => v === 'open' || count[v]).map(([v, [t, c]]) =>
+      `<button data-f="${v}" aria-pressed="${v === view}">${c ? `<i style="background:${c}"></i>` : ''}${t}<small>${count[v]}</small></button>`).join('');
+    $('kinds').querySelectorAll('button').forEach(b => b.onclick = () => { view = b.dataset.f; showAll = false; drawIncidents(); });
+    const shown = showAll ? rows : rows.slice(0, FEED_LIMIT);
+    const html = shown.map((i, k) => `<button data-k="${k}" class="${i.items ? 'group' : ''}" aria-current="${i.key === incident?.key}"><i style="background:${i.color};color:${i.color}"></i>
+      <span><b>${i.title}</b> · ${i.label || zoneList(i.zones)}${i.items ? `<em>скорее всего одна причина, ${i.reports} ${plural(i.reports, 'жалоба', 'жалобы', 'жалоб')}</em>` : ''}</span><small>${i.items ? '' : i.when}</small></button>`).join('')
+      + (rows.length > shown.length ? `<button class="more" data-more>Показать ещё ${rows.length - shown.length}</button>` : '')
+      || `<p>${view === 'done' ? 'За сутки ничего не решили.' : 'Открытых проблем нет.'}</p>`;
+    if (box.dataset.html === html) return;
+    box.dataset.html = html; box.innerHTML = html;
+    box.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => rows[+b.dataset.k].key === incident?.key ? goUp() : pickIncident(rows[+b.dataset.k]));
+    box.querySelector('[data-more]')?.addEventListener('click', () => { showAll = true; drawIncidents(); });
+    scrollHint();
+  }
+
+  function drawAreas() {
+    $('areas').innerHTML = [null, ...AREAS].map(a => `<button data-a="${a || ''}" aria-pressed="${a === area}">${a || 'Весь город'}</button>`).join('');
+    $('areas').querySelectorAll('button').forEach(b => b.onclick = () => pickArea(b.dataset.a || null));
+  }
+
+  const boundsOf = pts => [[Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))], [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]];
+  // district borders run far into the hills, so the camera frames the zones people live in
+  const AREA_BOUNDS = Object.fromEntries(AREAS.map(a => [a, boundsOf(D.filter(d => d.district === a).map(d => [d.lon, d.lat]))]));
+  const CITY = boundsOf(D.map(d => [d.lon, d.lat]));
+
+  function frame() {
+    if (mode === 'rural') return map.fitBounds(VB, { padding: 70, duration: 1200 });
+    if (mode === 'loss') return map.easeTo({ center: [byId[LEAK].lon - .004, byId[LEAK].lat + .002], zoom: 14.5, duration: 900 });
+    if (tab === 'now' && incident) {
+      const z = incident.zones.map(id => [byId[id].lon, byId[id].lat]);
+      return map.fitBounds(boundsOf(mode === 'outage' ? [...z, VALVE] : z), { ...FIT, padding: 160, maxZoom: 14, duration: 900 });
+    }
+    map.fitBounds(area ? AREA_BOUNDS[area] : CITY, { ...FIT, duration: 700 });
+  }
+
+  function pickIncident(inc) {
+    incident = inc;
+    applyMode(inc.mode);
+    frame();
+  }
+
+  let hovered = null;
+  function areaSummary(name) {
+    const z = D.filter(d => d.district === name);
+    if (tab === 'money') return `${Math.round(z.reduce((s, d) => s + d.lpd * d.people, 0) / z.reduce((s, d) => s + d.people, 0))} л на человека в сутки`;
+    const n = feed().filter(i => i.district === name).length;
+    return n ? `${n} ${plural(n, 'происшествие', 'происшествия', 'происшествий')} сейчас` : 'сейчас спокойно';
+  }
+
+  // one step back: an open incident returns to the list of its area, the area returns to the city
+  function goUp() {
+    if (tab === 'now' && incident) {
+      incident = null;
+      applyMode('overview');
+      map.fitBounds(area ? AREA_BOUNDS[area] : CITY, { ...FIT, duration: 700 });
+    } else if (area) pickArea(null);
+  }
+
+  function pickArea(a) {
+    area = a;
+    drawAreas();
+    if (tab === 'now') { incident = null; applyMode('overview'); }
+    map.fitBounds(area ? AREA_BOUNDS[area] : CITY, { ...FIT, duration: 700 });
+    render();
+  }
+
+  function curve() {
+    const shape = [.25, .18, .15, .14, .16, .32, .95, 1.6, 1.45, 1.1, .95, .9, 1, .95, .85, .85, .95, 1.2, 1.55, 1.6, 1.4, 1.05, .7, .42];
+    const avg = cityLpd(), w = 1000 / 23, y = v => 60 - v * 30;
+    const extra = h => picked.id === LEAK && h < 6 ? .55 : 0;
+    const line = (k, add) => shape.map((v, h) => `${(h * w).toFixed(1)},${y((v + add(h)) * k).toFixed(1)}`).join(' ');
+    $('curve').innerHTML = `<polyline points="${line(1, () => 0)}" fill="none" stroke="#B9C3C5" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <polyline points="${line(picked.lpd / avg, extra)}" fill="none" stroke="#0A7F97" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+    $('curveTitle').textContent = `${picked.id}: ${picked.lpd} л на человека`;
+    $('curveText').textContent = `Расход по часам вчера (синяя линия) и среднее, ${areaName()} (серая). ${fmt(picked.homes)} квартир, счётчики у ${Math.round(picked.metered * 100)}%.`;
+  }
+
+  function balance() {
+    const D = zonesHere();
+    const used = D.reduce((s, d) => s + d.lpd * d.people / 1000, 0);
+    const pumped = used / (1 - LOSS_SHARE);
+    const paid = D.reduce((s, d) => s + d.lpd * d.people / 1000 * d.paid, 0);
+    const parts = [['оплачено', paid, '#0A7F97'], ['дошло до кранов, не оплачено', used - paid, '#6FA9B5'], ['ушло в землю', pumped - used, '#D23A2A']];
+    $('stack').innerHTML = parts.map(([, v, c]) => `<span style="width:${v / pumped * 100}%;background:${c}">${Math.round(v / pumped * 100)}</span>`).join('');
+    $('keys').innerHTML = parts.map(([k, v]) => `<div><b>${fmt(v)} м³</b>${k}</div>`).join('') + `<div><b>${fmt((pumped - paid) * TARIFF)} сомони</b>теряет ${area ? 'район' : 'город'} за сутки</div>`;
+  }
+
+  function applyMode(next) {
+    mode = next;
+    $('tg').hidden = true;
+    $('barOutage').hidden = mode !== 'outage'; $('barUse').hidden = mode !== 'use'; $('barLoss').hidden = !['use', 'loss'].includes(mode);
+    document.body.classList.toggle('nobar', ['overview', 'info', 'quality', 'rural'].includes(mode));
+    const rural = mode === 'rural';
+    for (const l of ['live', 'work-fill', 'work-edge', 'work-label', 'spots', 'area-dim', 'area-hover', 'area-edge', 'area-label', 'cell-fill', 'cell-edge', 'case', 'empty', 'pipe-water', 'street-water', 'dry', 'bubbles', 'arrows', 'reports', 'nodes', 'samples', 'samples-label']) map.setLayoutProperty(l, 'visibility', rural ? 'none' : 'visible');
+    for (const l of ['villages', 'villages-label']) map.setLayoutProperty(l, 'visibility', rural ? 'visible' : 'none');
+    $('map').classList.toggle('rural', rural);
+    for (const l of map.getStyle().layers.filter(l => l['source-layer'] === 'place')) {
+      map.setLayoutProperty(l.id, 'text-anchor', rural ? 'top' : 'center');
+      map.setLayoutProperty(l.id, 'text-offset', rural ? [0, 1.1] : [0, 0]);
+    }
+    $('areas').hidden = rural;
+    $('where').textContent = rural ? 'Хатлон, Кулябский район' : 'Душанбе';
+    setNight(mode === 'loss');
+    render();
+  }
+
+  let tab = 'now';
+  document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => {
+    if (tab === b.dataset.tab) return;
+    tab = b.dataset.tab;
+    document.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-selected', x === b));
+    applyMode(tab === 'now' ? incident?.mode || 'overview' : tab === 'money' ? 'use' : 'rural');
+    frame();
+  }));
+
+  $('t').addEventListener('input', e => { if (state !== 'closed') { e.target.value = T; return; } T = +e.target.value; render(); });
+
+  let playing = null;
+  $('play').addEventListener('click', () => {
+    if (playing) { cancelAnimationFrame(playing); playing = null; $('play').textContent = '▶'; return; }
+    if (state !== 'closed') return;
+    $('play').textContent = '❚❚';
+    const from = 320, t0 = performance.now(), ms = 7000;
+    const step = now => {
+      const k = Math.min((now - t0) / ms, 1);
+      T = Math.round(from + (NOW - from) * k); $('t').value = T; render();
+      if (k < 1) playing = requestAnimationFrame(step); else { playing = null; $('play').textContent = '▶'; }
+    };
+    playing = requestAnimationFrame(step);
+  });
+
+  function openValve() {
+    state = 'fixing';
+    spread(DRY_PIPE.properties.from, REACH, 1800, () => { state = 'fixed'; render(); $('crew').classList.remove('on'); });
+  }
+
+  // the crew drives along the main pipe route from the pumping station to the valve
+  function driveCrew() {
+    const path = PIPES.filter(f => f !== DRY_PIPE && DRY.every(id => f.properties.feeds.includes(id)))
+      .sort((a, b) => a.properties.from - b.properties.from).flatMap(f => f.geometry.coordinates);
+    const lens = path.slice(1).map((b, i) => Math.hypot(b[0] - path[i][0], b[1] - path[i][1])), total = lens.reduce((x, y) => x + y);
+    const el = $('crew'); el.classList.add('on'); $('map').appendChild(el);
+    let at = path[0];
+    const put = () => { const p = map.project(at); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; };
+    map.on('move', put);
+    const t0 = performance.now(), ms = still ? 1 : 4000;
+    const step = now => {
+      let d = Math.min((now - t0) / ms, 1) * total, i = 0;
+      while (i < lens.length - 1 && d > lens[i]) d -= lens[i++];
+      const k = Math.min(d / lens[i], 1); at = [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k]; put();
+      if (now - t0 < ms) requestAnimationFrame(step); else { state = 'arrived'; render(); }
+    };
+    requestAnimationFrame(step);
+  }
+
+  let showSpot = () => {};
+  function bindClicks() {
+    map.on('click', 'villages', e => { e.preventDefault(); const v = V.find(x => x.name === e.features[0].properties.name);
+      new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat(e.lngLat).setHTML(`<h4>${v.name}</h4><dl><dt>дворов</dt><dd>${v.homes}</dd><dt>оператор</dt><dd>${v.operator}</dd><dt>вода в ноябре</dt><dd>${v.days} дн. из 30</dd><dt>выплата</dt><dd>${v.days * RATE} сомони</dd>${v.down ? `<dt>сейчас</dt><dd>нет воды ${v.down} дн.</dd>` : ''}</dl>`).addTo(map); });
+    const pop = (html, at) => {
+      const p = new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat(at).setHTML(html).addTo(map);
+      $('map').classList.add('popped');
+      p.on('close', () => { if (!document.querySelector('.maplibregl-popup')) $('map').classList.remove('popped'); });
+    };
+    map.on('click', 'nodes', e => { e.preventDefault(); const id = e.features[0].properties.id;
+      pop(id === 'plant' ? '<h4>Очистная станция самотечного водопровода</h4><dl><dt>источник</dt><dd>Варзобский канал</dd><dt>бассейн</dt><dd>133 088 м³, отстаивание</dd><dt>очистка</dt><dd>сульфат алюминия, гипохлорит натрия</dd></dl><p>Главный из четырёх водозаборов города. Всего они дают 557 тыс. м³ в сутки.</p>'
+        : `<h4>Задвижка на ветке</h4><dl><dt>сейчас</dt><dd>${state === 'fixed' || T < CLOSED_AT ? 'открыта' : 'закрыта с 05:52'}</dd><dt>за ней</dt><dd>${DRY.length} ${plural(DRY.length, 'зона', 'зоны', 'зон')}, ${fmt(DRY_HOMES)} семей</dd></dl>`, e.lngLat); });
+    // what one resident sent from this spot
+    showSpot = (s, at) => pop(`<h4>${(LIVE_KIND[s.kind] || ['Жалоба'])[0]}</h4><dl><dt>зона</dt><dd>${escHtml(s.place)}</dd><dt>прислал</dt><dd>житель, ${clock(s.at)}</dd></dl>${s.note
+      ? `<p translate="no">${escHtml(s.note)}</p>` : '<p>Без комментария</p>'}${s.photo
+      ? `<a href="${escHtml(s.photo)}" target="_blank" rel="noopener"><img class="said" src="${escHtml(s.photo)}" alt="Фото жителя"></a>` : ''}`, at);
+    map.on('click', 'spots', e => { e.preventDefault(); showSpot(e.features[0].properties, e.lngLat); });
+    $('detail').addEventListener('click', e => {
+      if (e.target.closest('[data-more]')) { e.target.closest('[data-more]').remove(); return document.querySelectorAll('.sent [hidden]').forEach(b => { b.hidden = false; }); }
+      const b = e.target.closest('[data-spot]');
+      if (!b || !incident) return;
+      const ev = incident.evidence.filter(x => x.photo || x.note || x.lat != null)[+b.dataset.spot];
+      const at = ev.lat != null ? [ev.lng, ev.lat] : [byId[incident.zones[0]].lon, byId[incident.zones[0]].lat];
+      map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 15.5) });
+      map.once('moveend', () => showSpot({ kind: incident.kind, place: incident.zones[0], note: ev.note, photo: ev.photo, at: ev.at }, at));
+    });
+    map.on('mouseenter', 'spots', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'spots', () => { map.getCanvas().style.cursor = ''; });
+    map.on('click', 'reports', e => { e.preventDefault(); const r = e.features[0].properties;
+      pop(`<h4>${r.kind === 'dry' ? 'Воды нет' : 'Слабый напор'}</h4><dl><dt>время</dt><dd>${hhmm(r.t)}</dd><dt>откуда</dt><dd>бот, житель дома</dd></dl>`, e.lngLat); });
+    // first click opens a district; inside the open one, clicks go to the zones
+    map.on('click', 'area-dim', e => { if (e.defaultPrevented || mode === 'rural') return;
+      const name = e.features[0].properties.name;
+      if (name !== area) { e.preventDefault(); hovered = null; $('hover').hidden = true; pickArea(name); } });
+    map.on('mousemove', 'area-dim', e => {
+      const name = e.features[0].properties.name, tip = $('hover');
+      if (mode === 'rural' || name === area) { if (hovered) { hovered = null; tip.hidden = true; map.getCanvas().style.cursor = ''; render(); } return; }
+      tip.style.left = e.point.x + 'px'; tip.style.top = e.point.y + 'px';
+      if (hovered === name) return;
+      hovered = name; map.getCanvas().style.cursor = 'pointer';
+      tip.innerHTML = `<b>${name}</b><small>${areaSummary(name)} · нажмите, чтобы открыть</small>`; tip.hidden = false; render(); });
+    map.on('mouseleave', 'area-dim', () => { hovered = null; $('hover').hidden = true; map.getCanvas().style.cursor = ''; render(); });
+    map.on('zoomend', () => render());
+    $('back').onclick = goUp;
+    $('up').onclick = goUp;
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') goUp(); });
+    map.on('click', 'cell-fill', e => { if (e.defaultPrevented) return; const d = byId[e.features[0].properties.id];
+      const hit = mode === 'overview' && feed().find(i => i.zones.includes(d.id));
+      if (hit) return pickIncident(hit);
+      if (mode === 'use') { picked = d; render(); }
+      const diff = Math.round((d.lpd / cityLpd() - 1) * 100);
+      pop(`<h4>${d.id}</h4><dl><dt>район</dt><dd>${d.district}</dd><dt>квартир</dt><dd>${fmt(d.homes)}</dd><dt>на человека</dt><dd>${d.lpd} л в сутки</dd><dt>счётчики</dt><dd>у ${Math.round(d.metered * 100)}% квартир</dd><dt>оплата</dt><dd>${Math.round(d.paid * 100)}% счетов</dd><dt>ночью</dt><dd>${Math.round(d.nightRatio * 100)}% от дневного</dd></dl>
+        <p>${diff > 0 ? `На ${diff}% больше среднего, ${areaName()}.` : diff < 0 ? `На ${-diff}% меньше среднего, ${areaName()}.` : `Как в среднем, ${areaName()}.`}</p>`, e.lngLat); });
+    for (const l of ['nodes', 'reports', 'cell-fill']) { map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); }
+  }
+</script>
+<canvas class="burst" id="burst" aria-hidden="true" hidden></canvas>
+</body>
+</html>

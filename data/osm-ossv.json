@@ -1,0 +1,129 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-15T16:05:19Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "way",
+  "id": 158681033,
+  "bounds": {
+    "minlat": 38.5896407,
+    "minlon": 68.7602612,
+    "maxlat": 38.5913561,
+    "maxlon": 68.7632488
+  },
+  "geometry": [
+    { "lat": 38.5913555, "lon": 68.7603015 },
+    { "lat": 38.5913553, "lon": 68.7606693 },
+    { "lat": 38.5913036, "lon": 68.7607112 },
+    { "lat": 38.5913024, "lon": 68.7608986 },
+    { "lat": 38.5913561, "lon": 68.7609354 },
+    { "lat": 38.5913138, "lon": 68.7632488 },
+    { "lat": 38.5898435, "lon": 68.7632155 },
+    { "lat": 38.5896407, "lon": 68.7631514 },
+    { "lat": 38.5896740, "lon": 68.7602612 },
+    { "lat": 38.5913555, "lon": 68.7603015 }
+  ],
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 486314689,
+  "bounds": {
+    "minlat": 38.5920706,
+    "minlon": 68.7327406,
+    "maxlat": 38.5923945,
+    "maxlon": 68.7329579
+  },
+  "geometry": [
+    { "lat": 38.5923945, "lon": 68.7329176 },
+    { "lat": 38.5920800, "lon": 68.7329579 },
+    { "lat": 38.5920706, "lon": 68.7327795 },
+    { "lat": 38.5923787, "lon": 68.7327406 },
+    { "lat": 38.5923945, "lon": 68.7329176 }
+  ],
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 1227944780,
+  "bounds": {
+    "minlat": 38.6667578,
+    "minlon": 68.8111529,
+    "maxlat": 38.6668331,
+    "maxlon": 68.8113766
+  },
+  "geometry": [
+    { "lat": 38.6668320, "lon": 68.8111529 },
+    { "lat": 38.6667578, "lon": 68.8111535 },
+    { "lat": 38.6667589, "lon": 68.8113766 },
+    { "lat": 38.6668331, "lon": 68.8113760 },
+    { "lat": 38.6668320, "lon": 68.8111529 }
+  ],
+  "tags": {
+    "intermittent": "yes",
+    "natural": "water",
+    "water": "basin"
+  }
+},
+{
+  "type": "way",
+  "id": 1227944781,
+  "bounds": {
+    "minlat": 38.6669934,
+    "minlon": 68.8072922,
+    "maxlat": 38.6670257,
+    "maxlon": 68.8073899
+  },
+  "geometry": [
+    { "lat": 38.6670216, "lon": 68.8072922 },
+    { "lat": 38.6669934, "lon": 68.8072942 },
+    { "lat": 38.6669975, "lon": 68.8073899 },
+    { "lat": 38.6670257, "lon": 68.8073879 },
+    { "lat": 38.6670216, "lon": 68.8072922 }
+  ],
+  "tags": {
+    "intermittent": "yes",
+    "natural": "water",
+    "water": "basin"
+  }
+},
+{
+  "type": "way",
+  "id": 192178904,
+  "center": {
+    "lat": 38.6697470,
+    "lon": 68.8235381
+  },
+  "tags": {
+    "boat": "no",
+    "name": "Kharangon",
+    "waterway": "river"
+  }
+},
+{
+  "type": "way",
+  "id": 192178905,
+  "center": {
+    "lat": 38.6676434,
+    "lon": 68.7960408
+  },
+  "tags": {
+    "boat": "no",
+    "name": "Kharangon",
+    "waterway": "river"
+  }
+}
+
+  ]
+}

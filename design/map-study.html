@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Об ҳаст? · map study</title>
+<link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #17211C; --ink2: #4E5A54; --ink3: #7D8882; --surface: rgba(248, 250, 248, .94);
+    --line: rgba(23, 33, 28, .10); --water: #1D7A46; --down: #C2412B; --weak: #C08A1E;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1440px; height: 900px; overflow: hidden; font: 15px/1.45 "Golos Text", sans-serif; color: var(--ink); }
+  #map { position: absolute; inset: 0; }
+
+  .bar { position: absolute; left: 0; right: 0; top: 0; height: 56px; display: flex; align-items: center; gap: 28px; padding: 0 24px;
+    background: var(--surface); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px;
+    background: linear-gradient(#CC0000 0 1px, #fff 1px 2px, #006600 2px 3px); }
+  .brand { font-weight: 600; font-size: 19px; }
+  .fig { display: flex; align-items: baseline; gap: 8px; color: var(--ink2); font-size: 13px; }
+  .fig b { font: 500 20px "IBM Plex Mono", monospace; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .fig.hot b { color: var(--down); }
+  .clock { margin-left: auto; font: 13px "IBM Plex Mono", monospace; color: var(--ink3); }
+
+  .panel { position: absolute; left: 20px; top: 80px; width: 384px; background: var(--surface); backdrop-filter: blur(8px);
+    border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(23, 33, 28, .14); overflow: hidden; }
+  .panel h2 { font-size: 13px; font-weight: 500; color: var(--ink2); padding: 14px 18px 10px; display: flex; justify-content: space-between; }
+  .alarm { padding: 14px 18px; border-top: 1px solid var(--line); }
+  .alarm.sel { background: #fff; box-shadow: inset 3px 0 0 var(--down); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .where { font-weight: 500; font-size: 16px; }
+  .since { margin-left: auto; font: 13px "IBM Plex Mono", monospace; color: var(--ink2); }
+  .what { color: var(--ink2); font-size: 13px; margin-top: 4px; }
+  .band { display: inline-flex; align-items: center; height: 22px; padding: 0 8px 0 6px; gap: 5px; border-radius: 3px; color: #fff;
+    font-size: 12px; font-weight: 500; white-space: nowrap;
+    background-image: repeating-linear-gradient(90deg, transparent 0 13px, rgba(255, 255, 255, .25) 13px 15px); }
+  .band::before { content: "→"; }
+  .band.down { background-color: var(--down); } .band.weak { background-color: var(--weak); }
+  .acts { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { font: 500 13px "Golos Text"; height: 34px; padding: 0 14px; border-radius: 8px; border: 0; background: var(--water); color: #fff; }
+  .btn.q { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px rgba(23, 33, 28, .18); }
+
+  .pop { position: absolute; transform: translate(-50%, calc(-100% - 18px)); background: #fff; border-radius: 10px; padding: 12px 14px; width: 250px;
+    box-shadow: 0 0 0 1px var(--line), 0 10px 28px rgba(23, 33, 28, .18); }
+  .pop::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; background: #fff; transform: translateX(-50%) rotate(45deg);
+    box-shadow: 1px 1px 0 var(--line); }
+  .pop .h { font-weight: 500; }
+  .pop dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 8px; font-size: 13px; }
+  .pop dt { color: var(--ink3); } .pop dd { font-family: "IBM Plex Mono", monospace; }
+  .key { position: absolute; right: 20px; bottom: 20px; background: var(--surface); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--ink2);
+    display: flex; gap: 14px; box-shadow: 0 0 0 1px var(--line); }
+  .key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .maplibregl-ctrl-attrib { font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="bar">
+  <span class="brand">Об ҳаст?</span>
+  <span class="fig hot"><b>14</b>домов без воды не по графику</span>
+  <span class="fig"><b>9/83</b>сельских систем стоят</span>
+  <span class="fig"><b>71%</b>оплачено за ноябрь</span>
+  <span class="clock">вт 16 дек · 08:40</span>
+</div>
+
+<section class="panel">
+  <h2>Тревоги <span>4 открыты</span></h2>
+  <div class="alarm sel">
+    <div class="row"><span class="band down">нет воды</span><span class="where">Сино, 82 мкр</span><span class="since">3 ч</span></div>
+    <div class="what">3 дома, 7 жалоб. По графику вода с 06:00</div>
+    <div class="acts"><button class="btn">Бригада выехала</button><button class="btn q">Написать жильцам</button></div>
+  </div>
+  <div class="alarm">
+    <div class="row"><span class="band weak">слабый напор</span><span class="where">Фирдавси</span><span class="since">3 дня</span></div>
+    <div class="what">Карабаева 52 и 54, выше 5 этажа. 12 жалоб</div>
+  </div>
+  <div class="alarm">
+    <div class="row"><span class="band down">система стоит</span><span class="where">Колхозобод</span><span class="since">5 дней</span></div>
+    <div class="what">Балджуван, 340 семей. Оператор не отмечался с 11 декабря</div>
+  </div>
+  <div class="alarm">
+    <div class="row"><span class="band weak">мутная вода</span><span class="where">Зарафшон</span><span class="since">6 ч</span></div>
+    <div class="what">Шохмансур, 2 фото от жильцов. Проба не взята</div>
+  </div>
+</section>
+
+<div class="pop" id="pop">
+  <div class="row"><span class="band down">нет воды</span><span class="since">с 06:00</span></div>
+  <div class="h" style="margin-top:8px">82 мкр, дом 14</div>
+  <dl><dt>квартир</dt><dd>80</dd><dt>жалоб</dt><dd>7 за 2 ч</dd><dt>график</dt><dd>06–09, 18–22</dd></dl>
+</div>
+
+<div class="key"><span><i style="background:var(--water)"></i>вода есть</span><span><i style="background:var(--weak)"></i>слабо или мутная</span><span><i style="background:var(--down)"></i>нет воды</span><span><i style="background:#D3D8D5"></i>нет данных</span></div>
+
+<script>
+  // Status per building is fake for the study: a stable hash of the feature id, plus a red cluster around one spot.
+  const SPOT = [68.7461, 38.5811];
+  const map = new maplibregl.Map({
+    container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
+    center: [68.7405, 38.5822], zoom: 15.6, pitch: 52, bearing: -18, attributionControl: { compact: true },
+    canvasContextAttributes: { preserveDrawingBuffer: true }
+  });
+  map.on('load', () => {
+    for (const l of map.getStyle().layers) {
+      if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', '#E6EAE7');
+      if (l.id.includes('water') && l.type === 'fill') map.setPaintProperty(l.id, 'fill-color', '#C9D6D0');
+    }
+    const h = ['%', ['abs', ['to-number', ['coalesce', ['id'], 0]]], 23];
+        map.addLayer({
+      id: 'houses', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 13,
+      paint: {
+        'fill-extrusion-color': ['case',
+          ['boolean', ['feature-state', 'down'], false], '#C2412B',
+          ['<', h, 2], '#C08A1E',
+          ['<', h, 5], '#D4D8D5',
+          '#A9C9B4'],
+        'fill-extrusion-height': ['max', ['coalesce', ['get', 'render_height'], 0], 9],
+        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+        'fill-extrusion-opacity': .92
+      }
+    });
+    map.addSource('spot', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Point', coordinates: SPOT } } });
+    map.addLayer({ id: 'spot-ring', type: 'circle', source: 'spot',
+      paint: { 'circle-radius': 110, 'circle-color': 'rgba(194,65,43,.10)', 'circle-stroke-color': '#C2412B', 'circle-stroke-width': 1.5, 'circle-pitch-alignment': 'map' } });
+    const place = () => { const p = map.project(SPOT); const el = document.getElementById('pop'); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; };
+    place(); map.on('move', place);
+    map.once('idle', () => {
+      const c = map.project(SPOT), r = 70;
+      for (const f of map.queryRenderedFeatures([[c.x - r, c.y - r], [c.x + r, c.y + r]], { layers: ['houses'] }))
+        if (f.id != null) map.setFeatureState({ source: 'openmaptiles', sourceLayer: 'building', id: f.id }, { down: true });
+    });
+    window._m = map; map.once("idle", () => setTimeout(() => map.once("idle", () => document.body.dataset.ready = "1"), 50));
+  });
+</script>
+</body>
+</html>

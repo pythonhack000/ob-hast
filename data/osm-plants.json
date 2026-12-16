@@ -1,0 +1,168 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-15T16:04:21Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "way",
+  "id": 33180824,
+  "center": {
+    "lat": 38.5739277,
+    "lon": 68.7841712
+  },
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 33180840,
+  "center": {
+    "lat": 38.5739257,
+    "lon": 68.7833351
+  },
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 33180846,
+  "center": {
+    "lat": 38.5739236,
+    "lon": 68.7824951
+  },
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 158681033,
+  "center": {
+    "lat": 38.5904984,
+    "lon": 68.7617550
+  },
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 411999541,
+  "center": {
+    "lat": 38.5739228,
+    "lon": 68.7790788
+  },
+  "tags": {
+    "natural": "water",
+    "water": "basin"
+  }
+},
+{
+  "type": "way",
+  "id": 411999542,
+  "center": {
+    "lat": 38.5739218,
+    "lon": 68.7794350
+  },
+  "tags": {
+    "natural": "water",
+    "water": "basin"
+  }
+},
+{
+  "type": "way",
+  "id": 414135822,
+  "center": {
+    "lat": 38.5755954,
+    "lon": 68.7835329
+  },
+  "tags": {
+    "landuse": "basin"
+  }
+},
+{
+  "type": "way",
+  "id": 414135824,
+  "center": {
+    "lat": 38.5756018,
+    "lon": 68.7837015
+  },
+  "tags": {
+    "landuse": "basin"
+  }
+},
+{
+  "type": "way",
+  "id": 482963871,
+  "center": {
+    "lat": 38.5739198,
+    "lon": 68.7887145
+  },
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 486314689,
+  "center": {
+    "lat": 38.5922326,
+    "lon": 68.7328493
+  },
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 669652400,
+  "center": {
+    "lat": 38.5739216,
+    "lon": 68.7816748
+  },
+  "tags": {
+    "natural": "water",
+    "water": "reservoir"
+  }
+},
+{
+  "type": "way",
+  "id": 1227944780,
+  "center": {
+    "lat": 38.6667954,
+    "lon": 68.8112647
+  },
+  "tags": {
+    "intermittent": "yes",
+    "natural": "water",
+    "water": "basin"
+  }
+},
+{
+  "type": "way",
+  "id": 1227944781,
+  "center": {
+    "lat": 38.6670096,
+    "lon": 68.8073411
+  },
+  "tags": {
+    "intermittent": "yes",
+    "natural": "water",
+    "water": "basin"
+  }
+}
+
+  ]
+}

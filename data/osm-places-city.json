@@ -1,0 +1,404 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.4 2390de5a",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-15T16:29:43Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 7373669686,
+  "lat": 38.5621957,
+  "lon": 68.7600803,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "12-й микрорайон",
+    "name:en": "12th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7377058744,
+  "lat": 38.5723124,
+  "lon": 68.7510735,
+  "tags": {
+    "name": "88-й микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7377058745,
+  "lat": 38.5731868,
+  "lon": 68.7443626,
+  "tags": {
+    "name": "84-й микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7377058746,
+  "lat": 38.5714463,
+  "lon": 68.7386763,
+  "tags": {
+    "name": "103-й микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7377058752,
+  "lat": 38.5550613,
+  "lon": 68.7450090,
+  "tags": {
+    "name": "32-й микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7418060554,
+  "lat": 38.5456775,
+  "lon": 68.7773484,
+  "tags": {
+    "name": "Мясокомбинат",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7419789426,
+  "lat": 38.5636428,
+  "lon": 68.7454382,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "15-й микрорайон",
+    "name:en": "15th microdistrict",
+    "name:ru": "15 микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7419789430,
+  "lat": 38.5659057,
+  "lon": 68.7515509,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "13-й микрорайон",
+    "name:en": "13th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7419789455,
+  "lat": 38.5661941,
+  "lon": 68.7597907,
+  "tags": {
+    "name": "11-й микрорайон",
+    "name:en": "11th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7423834082,
+  "lat": 38.5785654,
+  "lon": 68.7279421,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "102-юм микрорайон",
+    "name:ru": "102-й микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7423893385,
+  "lat": 38.5809788,
+  "lon": 68.7456018,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "82-й микрорайон",
+    "name:en": "82th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7423893395,
+  "lat": 38.5804064,
+  "lon": 68.7387809,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "101-й микрорайон",
+    "name:en": "101th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426271059,
+  "lat": 38.5893045,
+  "lon": 68.7528129,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "91-й микрорайон",
+    "name:en": "91th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426271069,
+  "lat": 38.5859762,
+  "lon": 68.7452115,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "92-й микрорайон",
+    "name:en": "92th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426271075,
+  "lat": 38.5887028,
+  "lon": 68.7370938,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "112-й микрорайон",
+    "name:en": "112th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426399448,
+  "lat": 38.5706421,
+  "lon": 68.7284477,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "104-й микрорайон",
+    "name:en": "104th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426502722,
+  "lat": 38.5615392,
+  "lon": 68.7514544,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "14-й микрорайон",
+    "name:en": "14th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426599680,
+  "lat": 38.5494639,
+  "lon": 68.7448548,
+  "tags": {
+    "name": "33-й микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426614385,
+  "lat": 38.5500355,
+  "lon": 68.7519103,
+  "tags": {
+    "name": "34-й микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426614389,
+  "lat": 38.5561059,
+  "lon": 68.7529993,
+  "tags": {
+    "name": "31-й микрорайон",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426713086,
+  "lat": 38.5606499,
+  "lon": 68.7643786,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "10-й микрорайон",
+    "name:en": "10th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426719566,
+  "lat": 38.5371600,
+  "lon": 68.7516448,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "52-й микрорайон",
+    "name:en": "52th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426780355,
+  "lat": 38.5213390,
+  "lon": 68.7667081,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "61-й микрорайон",
+    "name:en": "61th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426780356,
+  "lat": 38.5289730,
+  "lon": 68.7663808,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "46-й микрорайон",
+    "name:en": "46th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7426919707,
+  "lat": 38.5149321,
+  "lon": 68.7661448,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "63-й микрорайон",
+    "name:en": "63th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7427419645,
+  "lat": 38.5148208,
+  "lon": 68.7573552,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "64-й микрорайон",
+    "name:en": "64th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7427419658,
+  "lat": 38.5159667,
+  "lon": 68.7490001,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "65-й микрорайон",
+    "name:en": "65th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7427419666,
+  "lat": 38.5228688,
+  "lon": 68.7500972,
+  "tags": {
+    "fixme": "the relation with admin-level=10 has to be validated by local mappers",
+    "name": "62-й микрорайон",
+    "name:en": "62th microdistrict",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7431371542,
+  "lat": 38.5081467,
+  "lon": 68.8306331,
+  "tags": {
+    "name": "Зайнабад",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 7431371547,
+  "lat": 38.4905475,
+  "lon": 68.7869453,
+  "tags": {
+    "name": "Кызыл-Юлдуз",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 7431371548,
+  "lat": 38.5481654,
+  "lon": 68.7043977,
+  "tags": {
+    "name": "Чуйбодом",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 13526356864,
+  "lat": 38.5950257,
+  "lon": 68.7328184,
+  "tags": {
+    "building": "construction",
+    "construction": "ЗАО Таджикэнергострой",
+    "name": "М.С.А. Хамадони",
+    "place": "quarter"
+  }
+},
+{
+  "type": "node",
+  "id": 13526413781,
+  "lat": 38.6023693,
+  "lon": 68.7567423,
+  "tags": {
+    "name": "Навободи Боло",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 13526413782,
+  "lat": 38.5972352,
+  "lon": 68.7478280,
+  "tags": {
+    "name": "Мехрабад",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 13526413783,
+  "lat": 38.5963464,
+  "lon": 68.7386656,
+  "tags": {
+    "name": "Хуснообод",
+    "place": "suburb"
+  }
+}
+
+  ]
+}

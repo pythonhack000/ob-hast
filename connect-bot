@@ -1,0 +1,15 @@
+#!/bin/sh
+# Takes a bot token from the clipboard (copy it from @BotFather first), stores it as a Supabase
+# secret and points the bot's webhook at the bot function. Prints nothing secret.
+set -e
+cd "$(dirname "$0")"
+t=$(pbpaste | tr -d '[:space:]')
+echo "$t" | grep -Eq '^[0-9]+:[A-Za-z0-9_-]{30,}$' || { echo "clipboard does not hold a bot token, copy it from @BotFather again"; exit 1; }
+ref=$(cat .sb-ref)
+secret=$(grep TELEGRAM_WEBHOOK_SECRET .env.ops | cut -d= -f2)
+SUPABASE_ACCESS_TOKEN=$(cat .sb-token) supabase secrets set "TELEGRAM_BOT_TOKEN=$t" --project-ref "$ref" >/dev/null
+curl -sS "https://api.telegram.org/bot$t/setWebhook" \
+  --data-urlencode "url=https://$ref.supabase.co/functions/v1/bot" \
+  --data-urlencode "secret_token=$secret" \
+  --data-urlencode 'allowed_updates=["message","callback_query"]' | grep -q '"ok":true' && echo "webhook set"
+curl -sS "https://api.telegram.org/bot$t/getMe" | python3 -c "import sys,json; print('bot: @' + json.load(sys.stdin)['result']['username'])"
