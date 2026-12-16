@@ -733,7 +733,7 @@
     const q = $('qFind').value.trim().toLowerCase();
     const zones = (d, zs) => `<h3>${esc(d)}</h3><div class="chips zones">${zs.map(z => chip(z, false, `data-z="${esc(z)}" data-zd="${esc(d)}"`)).join('')}</div>`;
     if (q) {
-      const found = Object.entries(zonesByDistrict).map(([d, zs]) => [d, d.toLowerCase().includes(q) ? zs : zs.filter(z => z.toLowerCase().includes(q))])
+      const found = Object.entries(zonesByDistrict).map(([d, zs]) => [d, d.toLowerCase().includes(q) ? zs : zs.filter(z => z.toLowerCase().includes(q)).sort((a, b) => !a.toLowerCase().startsWith(q) - !b.toLowerCase().startsWith(q) || a.length - b.length)])
         .filter(([, zs]) => zs.length);
       const total = found.reduce((n, [, zs]) => n + zs.length, 0);
       $('qList').innerHTML = !found.length ? '<p class="meta">Такой зоны нет, проверьте написание</p>'

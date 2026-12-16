@@ -80,8 +80,14 @@ export const ASK_WATER: Record<Lang, { text: string; yes: string; no: string }> 
   en: { text: "Is your water back? The answer goes to the dispatcher: if most say no, the crew comes back.", yes: "Water is on", no: "Still no water" },
 };
 
+// people in a crew use the bot as crew; resident messages about their own work would only confuse them
 export async function subscribersOf(systemId: number) {
-  return must<{ chat_id: number; lang: Lang }[]>(db.from("subscribers").select("chat_id, lang").eq("system_id", systemId));
+  const [subs, crew] = await Promise.all([
+    must<{ chat_id: number; lang: Lang }[]>(db.from("subscribers").select("chat_id, lang").eq("system_id", systemId)),
+    must<{ chat_id: number }[]>(db.from("crew_members").select("chat_id")),
+  ]);
+  const inCrew = new Set(crew.map((m) => m.chat_id));
+  return subs.filter((s) => !inCrew.has(s.chat_id));
 }
 
 export async function notify(systemId: number, text: (lang: Lang) => string) {
