@@ -5,11 +5,6 @@
 <title>Об ҳаст? · Душанбе</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
-<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-<script src="network.js"></script>
-<script src="branches.js"></script>
-<script src="i18n.js"></script>
-<script src="villages.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root { --ink: #0F1C1F; --ink2: #47565A; --ink3: #7B898C; --paper: #F3F6F6; --water: #0A7F97; --dry: #D23A2A; --weak: #C9820A; --line: rgba(15, 28, 31, .12); }
@@ -17,6 +12,12 @@
   html, body { height: 100%; }
   .intro { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: start; padding: 0 12vw; background: var(--paper); cursor: pointer; transition: opacity .5s ease, visibility 0s .5s; }
   .intro.gone { opacity: 0; visibility: hidden; }
+  .intro .wait { margin-top: 28px; width: min(560px, 60vw); font-size: 14px; color: var(--ink3); opacity: 0; transition: opacity .3s ease 1.2s; }
+  .intro.on .wait { opacity: 1; }
+  .intro .wait i { display: block; position: relative; height: 2px; margin-bottom: 10px; overflow: hidden; background: var(--line); }
+  .intro .wait i::after { content: ''; position: absolute; inset: 0; width: 30%; background: var(--water); animation: wait 1.4s ease-in-out infinite; }
+  @keyframes wait { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  @media (prefers-reduced-motion: reduce) { .intro .wait i::after { animation: none; width: 100%; opacity: .4; } }
   .intro h1 { font-size: clamp(64px, 11vw, 168px); font-weight: 600; line-height: .95; letter-spacing: -.03em; }
   .intro h1 span { display: inline-block; opacity: 0; transform: translateY(.35em); transition: opacity .5s ease, transform .6s cubic-bezier(.2, .7, .2, 1); }
   .intro h1 span:nth-child(2) { transition-delay: .12s; }
@@ -242,7 +243,19 @@
   <h1 aria-label="Об ҳаст?"><span>Об</span> <span>ҳаст</span><span class="q">?</span></h1>
   <i class="line"></i>
   <p>Где в Душанбе есть вода, а где её нет. Прямо сейчас, по каждому кварталу.</p>
+  <div class="wait" id="wait"><i></i><span>Загружаем карту города</span></div>
 </div>
+<script>
+  // the intro shows at once and says what is loading; on a slow connection the map takes a while
+  document.getElementById('intro').classList.add('on');
+  setTimeout(() => { const w = document.querySelector('#wait span'); if (w) w.textContent = 'Интернет медленный: карта со всеми трубами весит 3 МБ, ещё немного'; }, 8000);
+</script>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="network.js"></script>
+<script src="branches.js"></script>
+<script src="i18n.js"></script>
+<script src="villages.js"></script>
+
 <p class="reached" id="reached" hidden></p>
 <aside>
   <div class="brand"><span class="logo"><svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="drop"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#drop)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Об ҳаст?</b><span id="where">Душанбе</span></span><span>вт 16 декабря</span></div>
