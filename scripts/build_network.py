@@ -210,6 +210,8 @@ out = {"source": list(src),
        "segments": {"type": "FeatureCollection", "features": segments}}
 (DATA / "network.json").write_text(json.dumps(out, ensure_ascii=False))
 (ROOT / "design/network.js").write_text("const NET = " + json.dumps(out, ensure_ascii=False) + ";\n")
+# the dispatcher's inspection map needs only the district outlines, not the 3 MB network
+(ROOT / "design/areas.js").write_text("const AREAS_GEO = " + json.dumps(out["areas"], ensure_ascii=False) + ";\n")
 print(len(zones), "zones (", sum(z["named"] for z in zones), "named ),", len(pipes), "pipes,", len(segments), "segments")
 for d in districts: print(" ", d["name"], sum(z["district"] == d["name"] for z in zones))
 

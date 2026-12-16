@@ -7,7 +7,7 @@ const BOT = "ob_hast_bot";
 // marking arrival farther than this from the place on record is shown to the dispatcher
 const NEAR_M = 500;
 const FOUND_WITHIN_M = 3000;
-const ZONES_M = [50, 150, 400];
+const ZONES_M = [0, 50, 150, 400];
 const ETA_HOURS = [1, 3, 6];
 // "tomorrow morning" means 10:00 Dushanbe time (UTC+5)
 const MORNING_UTC = 5;
@@ -56,7 +56,8 @@ const T = {
     far: (m: number) => `Вы в ${m >= 1000 ? (m / 1000).toFixed(1) + " км" : m + " м"} от точки. Отметку записали, диспетчер увидит расстояние.`,
     already: "Отметка о прибытии уже есть.",
     askCause: "Что сломалось?", askZone: "Что перекрыли?",
-    zone: { 50: "Один дом", 150: "Квартал", 400: "Улицу или больше" } as Record<number, string>,
+    zone: { 0: "Воду не перекрывали", 50: "Один дом", 150: "Квартал", 400: "Улицу или больше" } as Record<number, string>,
+    noShut: "Воду не перекрывали, жителям ничего не пишем. Закончили: «Работа закончена».",
     askEta: "Когда будет вода?",
     hours: (h: number) => `Через ${h} ${h === 1 ? "час" : h < 5 ? "часа" : "часов"}`,
     tomorrow: "Завтра к 10:00",
@@ -103,7 +104,8 @@ const T = {
     far: (m: number) => `Шумо ${m >= 1000 ? (m / 1000).toFixed(1) + " км" : m + " м"} аз нуқта дуред. Қайд шуд, диспетчер масофаро мебинад.`,
     already: "Қайди расидан аллакай ҳаст.",
     askCause: "Чӣ вайрон шуд?", askZone: "Чиро бастед?",
-    zone: { 50: "Як хона", 150: "Маҳалла", 400: "Кӯча ё бештар" } as Record<number, string>,
+    zone: { 0: "Обро набастем", 50: "Як хона", 150: "Маҳалла", 400: "Кӯча ё бештар" } as Record<number, string>,
+    noShut: "Обро набастед, ба сокинон чизе наменависем. Тамом шуд: «Кор тамом шуд».",
     askEta: "Об кай мешавад?",
     hours: (h: number) => `Баъд аз ${h} соат`,
     tomorrow: "Пагоҳ то соати 10:00",
@@ -169,7 +171,7 @@ const stepsOf = async (jobId: number) =>
 async function stage(lang: Lang, job: Job) {
   const t = T[pick(lang)], done = await stepsOf(job.id);
   const [n, next]: [number, Stage] = job.state === "crew_sent" ? (done.has("taken") ? [2, "go"] : [1, "take"])
-    : !done.has("before") ? [3, "before"] : !job.eta ? [4, "cause"] : [5, "after"];
+    : !done.has("before") ? [3, "before"] : job.zone_m == null || (job.zone_m > 0 && !job.eta) ? [4, "cause"] : [5, "after"];
   return t.stage(n, t.stages[next]);
 }
 
@@ -231,7 +233,8 @@ const askCause = (m: Member, lang: Lang, id: number) =>
   say(m.chat_id, T[pick(lang)].askCause, inline(CAUSES.map((c) => [[CAUSE[pick(lang)][c], `c:${id}:${c}`]])));
 const askZone = (m: Member, lang: Lang, id: number) => {
   const t = T[pick(lang)];
-  return say(m.chat_id, t.askZone, inline([ZONES_M.map((z) => [t.zone[z], `z:${id}:${z}`] as [string, string])]));
+  const button = (z: number) => [t.zone[z], `z:${id}:${z}`] as [string, string];
+  return say(m.chat_id, t.askZone, inline([[button(0)], ZONES_M.filter(Boolean).map(button)]));
 };
 const askEta = (m: Member, lang: Lang, id: number) => {
   const t = T[pick(lang)];
@@ -422,14 +425,15 @@ export async function onCrewCallback(m: Member, lang: Lang, type: string, value:
   if (type === "c" && (CAUSES as readonly string[]).includes(choice)) {
     await must(db.from("incidents").update({ cause: choice }).eq("id", id));
     await entry(m, id, "cause", { note: CAUSE.ru[choice as Cause] });
-    if (!job.zone_m) return askZone(m, lang, id);
+    if (job.zone_m == null) return askZone(m, lang, id);
+    if (job.zone_m === 0) return say(m.chat_id, t.noShut, keyboard(m, lang, job));
     if (!job.eta) return askEta(m, lang, id);
     const sent = await notify(job.systems.id, diagnosed(job.systems.name, choice as Cause, new Date(job.eta), true));
     return say(m.chat_id, t.told(sent), keyboard(m, lang, job));
   }
   if (type === "z" && ZONES_M.includes(Number(choice))) {
     await must(db.from("incidents").update({ zone_m: Number(choice) }).eq("id", id));
-    return askEta(m, lang, id);
+    return Number(choice) ? askEta(m, lang, id) : say(m.chat_id, t.noShut, keyboard(m, lang, job));
   }
   if (type === "e" && job.cause) {
     const eta = etaOf(choice);

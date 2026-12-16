@@ -109,10 +109,12 @@ async function act(id: number, action: Action, body: Record<string, unknown>) {
   }
   const { data: inc, error } = await db.from("incidents").update(change)
     .eq("id", id).in("state", step.from)
-    .select("id, kind, system_id, crew_id, systems(name)").maybeSingle();
+    .select("id, kind, system_id, crew_id, zone_m, zone_lat, zone_lng, systems(name)").maybeSingle();
   if (error) throw new Error(error.message);
   if (!inc) return json({ error: "Заявка уже в другом статусе, обновите список" }, 409);
   const place = (inc.systems as unknown as { name: string }).name;
+  // a repair ordered from an inspection: residents hear about it only if the crew shut their water off
+  const planned = await must<{ id: number; object_code: string }[]>(db.from("inspections").select("id, object_code").eq("incident_id", id).neq("source", "repair"));
 
   if (action === "return") {
     await log({ incident_id: id, crew_id: inc.crew_id, step: "returned", note });
@@ -121,14 +123,35 @@ async function act(id: number, action: Action, body: Record<string, unknown>) {
   }
   if (action === "accept") {
     await log({ incident_id: id, crew_id: inc.crew_id, step: "accepted" });
+    if (planned.length) {
+      await repaired(id, inc, planned);
+      await tellCrew(inc.crew_id, { ru: `Диспетчер принял работу в ${place}. Объект отмечен исправным.`, tg: `Диспетчер кори ${place}-ро қабул кард. Иншоот солим қайд шуд.` });
+      return json({ id, state: step.to, notified: inc.zone_m ? await announceFixed(id, inc.system_id, message(action, "no_water", place, at)) : 0 });
+    }
     await tellCrew(inc.crew_id, { ru: `Диспетчер принял работу в ${place}. Жители получили фото «после».`, tg: `Диспетчер кори ${place}-ро қабул кард. Сокинон акси «баъд»-ро гирифтанд.` });
     return json({ id, state: step.to, notified: await announceFixed(id, inc.system_id, message(action, inc.kind, place, at)) });
   }
   if (action === "crew") {
     await log({ incident_id: id, crew_id: crewId, step: "assigned" });
     await tellCrew(crewId, { ru: "Новый наряд от диспетчера.", tg: "Супориши нав аз диспетчер." });
+    if (planned.length) return json({ id, state: step.to, notified: 0 });
   }
   return json({ id, state: step.to, notified: await notify(inc.system_id, message(action, inc.kind, place, at)) });
+}
+
+// the accepted repair becomes the object's latest inspection: working, by the lead, with the photo from after the work
+async function repaired(id: number, inc: { crew_id: string | null; zone_lat?: number | null; zone_lng?: number | null }, planned: { object_code: string }[]) {
+  const [after, lead] = await Promise.all([
+    must<{ photo: string; by_name: string | null }[]>(db.from("work_log").select("photo, by_name").eq("incident_id", id).eq("step", "after")
+      .order("created_at", { ascending: false }).limit(1)),
+    must<{ name: string } | null>(db.from("crew_members").select("name").eq("crew_id", inc.crew_id ?? "").eq("role", "lead").maybeSingle()),
+  ]);
+  const today = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+  await must(db.from("inspections").insert(planned.map((p) => ({
+    object_code: p.object_code, inspected_on: today, inspector: after[0]?.by_name ?? lead?.name ?? inc.crew_id, state: "ok",
+    note: `Отремонтировано по заявке № ${id}`, photo: after[0]?.photo ?? null, lat: inc.zone_lat ?? null, lng: inc.zone_lng ?? null,
+    source: "repair", incident_id: id,
+  }))));
 }
 
 // a pressure reading from a branch meter; a drop below normal opens incidents on every zone of the branch, once
@@ -208,7 +231,12 @@ async function inspections() {
     must<Record<string, unknown>[]>(db.from("objects").select("*").order("code")),
     must<Record<string, any>[]>(db.from("inspection_list").select("*").order("inspected_on", { ascending: false, nullsFirst: false }).order("id", { ascending: false })),
   ]);
-  return json({ objects, inspections: rows.map(({ inspector_chat, ...r }) => ({ ...r, photo: photoUrl(r.photo), in_bot: Boolean(inspector_chat) })) });
+  const ids = rows.map((r) => r.incident_id).filter(Boolean);
+  const jobs = ids.length ? await must<{ id: number; state: string; crew_id: string | null; fixed_at: string | null }[]>(
+    db.from("incidents").select("id, state, crew_id, fixed_at").in("id", ids)) : [];
+  return json({ objects, inspections: rows.map(({ inspector_chat, ...r }) => ({
+    ...r, photo: photoUrl(r.photo), in_bot: Boolean(inspector_chat), job: jobs.find((j) => j.id === r.incident_id) ?? null,
+  })) });
 }
 
 // the web form: a new record, or more fields for a draft; whatever is missing stays listed on the record
@@ -251,7 +279,7 @@ async function askInspector(id: number) {
 }
 
 // a fault found on inspection becomes a job on the dispatcher's list, in the zone nearest to the object
-async function jobFromInspection(id: number) {
+async function jobFromInspection(id: number, crewId: string) {
   const r = await must<Record<string, any> | null>(db.from("inspection_list").select("*").eq("id", id).maybeSingle());
   if (!r) return json({ error: "Такого осмотра нет" }, 404);
   if (r.incident_id) return json({ error: "Заявка по этому осмотру уже есть" }, 409);
@@ -264,7 +292,10 @@ async function jobFromInspection(id: number) {
     p_note: `Осмотр объекта ${r.object_code} (${r.kind}, ${r.address}): ${STATE_RU[r.state] ?? "состояние не указано"}. ${r.note ?? ""}`.trim(),
   }));
   await must(db.from("inspections").update({ incident_id: filed.incident }).eq("id", id));
-  return json({ id, incident: filed.incident });
+  if (!crewId) return json({ id, incident: filed.incident });
+  const sent = await act(filed.incident, "crew", { crew: crewId });
+  if (!sent.ok) return sent;
+  return json({ id, incident: filed.incident, crew: crewId });
 }
 
 // the dispatcher sends a crew to inspect an object, for example one next to residents' complaints
@@ -487,7 +518,7 @@ Deno.serve(async (req) => {
     if (body?.action === "junk" && Number.isInteger(body.report)) return await junk(body.report);
     if (body?.action === "inspect") return await saveInspection(body);
     if (body?.action === "inspect_ask" && Number.isInteger(body.id)) return await askInspector(body.id);
-    if (body?.action === "inspect_job" && Number.isInteger(body.id)) return await jobFromInspection(body.id);
+    if (body?.action === "inspect_job" && Number.isInteger(body.id)) return await jobFromInspection(body.id, typeof body.crew === "string" ? body.crew : "");
     if (body?.action === "inspect_order") return await orderInspection(String(body.object ?? ""), String(body.crew ?? ""));
     if (body?.action === "call") return await call(body);
     if (body?.action === "reply") return await reply(body);

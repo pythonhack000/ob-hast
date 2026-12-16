@@ -32,6 +32,8 @@
   .track .did { color: var(--ink2); }
   .track .now { color: var(--water); font-weight: 600; }
   .track time { font-variant-numeric: tabular-nums; color: var(--ink3); }
+  .shift { margin-top: 10px; padding: 10px 12px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 14px; line-height: 1.6; }
+  .shift b { font-weight: 600; }
   .what small, .meta { color: var(--ink3); font-size: 13px; }
   .meta { margin: 4px 0 0 20px; }
   .acts { margin: 10px 0 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -146,7 +148,18 @@
   body.wide { max-width: 1080px; }
   .bar { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
   a.new { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 500; text-decoration: none; }
-  #iFilter { margin-top: 8px; }
+  #iMap { height: 380px; margin-top: 12px; border-radius: 4px; background: #E3EEF0; }
+  #iMap .pin { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .35); cursor: pointer; }
+  #iMap .pin.on { width: 24px; height: 24px; box-shadow: 0 0 0 2px var(--ink); }
+  .c-repair { color: var(--dry); } .c-service { color: var(--weak); } .c-ok { color: var(--water); } .c-none { color: var(--ink3); }
+  #iBody .now { margin: 6px 0 0 20px; font-weight: 500; }
+  #iBody .acts { margin-left: 20px; }
+  #iBody .chips { margin: 8px 0 0 20px; }
+  #iBody .hist { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink2); }
+  #iBody .hist li { padding: 2px 0; border: 0; }
+  #iBody .pair { max-width: 480px; }
+  .journal { margin-top: 20px; }
+  .journal summary { color: var(--water); cursor: pointer; font-weight: 500; }
   #iBody .meta { line-height: 1.5; }
   #iBody .said { margin: 6px 0 0 20px; white-space: pre-wrap; }
   #iBody .far { margin: 6px 0 0 20px; color: var(--weak); }
@@ -188,6 +201,7 @@
   <div id="vList">
     <h1 id="title">Загружаем заявки</h1>
     <p class="note" id="sub"></p>
+    <div class="shift" id="shift"></div>
     <p class="err" id="err" hidden></p>
     <ul id="list"></ul>
     <details class="call"><summary>Заявка со звонка</summary>
@@ -198,9 +212,10 @@
   <div id="vInsp" hidden>
     <h1 id="iTitle">Загружаем осмотры</h1>
     <p class="note" id="iSub"></p>
-    <div class="bar"><div class="chips" id="iView"></div><a class="new" href="inspect.html">Новый осмотр</a></div>
-    <div class="chips" id="iFilter"></div>
-    <div id="iBody"></div>
+    <div class="bar"><span class="meta">Цвет точки: <b class="c-repair">ремонт</b> · <b class="c-service">обслуживание</b> · <b class="c-ok">исправен</b> · <b class="c-none">нет данных</b></span><a class="new" href="inspect.html">Новый осмотр</a></div>
+    <div id="iMap"></div>
+    <ul id="iBody"></ul>
+    <details class="journal"><summary id="iJournal">Журнал осмотров</summary><div id="iTable"></div></details>
     <div class="exports"><button type="button" data-x="csv">Таблица для Excel</button><button type="button" data-x="geojson">GeoJSON для ГИС</button><button type="button" data-x="report">Отчёт для печати</button></div>
   </div>
   <div id="vCrews" hidden>
@@ -241,6 +256,7 @@
   </form>
 </section>
 
+<script src="areas.js"></script>
 <script src="branches.js"></script>
 <script>
   const OPS = 'https://zieioaimuosozshkvxfg.supabase.co/functions/v1/ops';
@@ -444,6 +460,23 @@
   const SUPPLY = ['no_water', 'low_pressure'];
   const WEIGHT = { no_water: 3, leak: 2.5, dirty_water: 2, low_pressure: 1, other: 1 };
   const FIXED_TIER = 4;
+  const CARRIED_BOOST = 100;
+  // midnight in Dushanbe (UTC+5) as a timestamp
+  const dayStart = () => { const d = new Date(Date.now() + 5 * 36e5); d.setUTCHours(0, 0, 0, 0); return d.getTime() - 5 * 36e5; };
+
+  // the shift in two lines: what the crews closed today, and what the next shift starts with
+  function shift(rows) {
+    const from = dayStart(), closed = rows.filter(r => r.state === 'fixed' && Date.parse(r.fixed_at) >= from);
+    const byCrew = Object.entries(Object.groupBy(closed.filter(r => r.crew_id), r => r.crew_id)).map(([c, l]) => `${c}: ${l.length}`);
+    const left = rows.filter(r => r.state !== 'fixed');
+    const held = left.filter(r => r.state === 'on_site' && pendingAsk(r, 'hold', 'resumed').length).length;
+    const old = left.filter(r => Date.parse(r.opened_at) < from).length;
+    const objects = insp.objects.length ? objectsNow().filter(x => rank(x.r) < 2).length : 0;
+    const rest = [held && `${held} ${plural(held, 'отложена', 'отложены', 'отложены')}`, old && `${old} со вчера, они первые в списке`].filter(Boolean);
+    return `<p><b>Сегодня закрыто: ${closed.length}</b>${byCrew.length ? ` (${byCrew.join(', ')})` : ''}</p>
+      <p><b>Осталось заявок: ${left.length}</b>${rest.length ? `, из них ${rest.join(', ')}` : ''}</p>
+      ${objects ? `<p><b>По осмотрам ждут бригаду: ${objects} ${plural(objects, 'объект', 'объекта', 'объектов')}</b>, вкладка «Осмотры»</p>` : ''}`;
+  }
   const valveAsked = r => r.state === 'on_site' && pendingAsk(r, 'shutoff', 'shut').length > 0;
   const homesText = n => `${n.toLocaleString('ru-RU')} ${plural(n, 'квартира', 'квартиры', 'квартир')}`;
   function priority(items) {
@@ -453,8 +486,12 @@
     const homes = items.reduce((s, r) => s + r.households, 0);
     const since = Math.min(...items.map(r => Date.parse(r.opened_at))), waited = Date.now() - since;
     const score = homes * Math.max(...items.map(r => WEIGHT[r.kind] || 1)) * (1 + waited / 36e5);
-    if (items.some(r => r.state !== 'open')) return { tier: 3, score };
-    return { tier: 2, score, why: `${homesText(homes)} в зоне, ждут бригаду ${duration(waited) || 'меньше минуты'}` };
+    // work left from an earlier day comes first in the morning, before today's new outages
+    const carried = since < dayStart(), held = items.some(r => r.state === 'on_site' && pendingAsk(r, 'hold', 'resumed').length);
+    if (items.some(r => r.state !== 'open')) return carried
+      ? { tier: 2, score: score * CARRIED_BOOST, why: held ? 'со вчера: работа отложена, решите, когда продолжать' : 'со вчера: бригада не закончила, продолжить с утра' }
+      : { tier: 3, score };
+    return { tier: 2, score: carried ? score * CARRIED_BOOST : score, why: `${carried ? 'со вчера, ' : ''}${homesText(homes)} в зоне, ждут бригаду ${duration(waited) || 'меньше минуты'}` };
   }
 
   function groupCard(c, head, why) {
@@ -487,6 +524,7 @@
     lastDrawn = sig;
     const open = rows.filter(r => r.state !== 'fixed');
     const people = open.reduce((s, r) => s + r.reporters, 0), review = open.filter(r => r.state === 'review').length;
+    $('shift').innerHTML = shift(rows);
     $('sub').textContent = open.length ? `${people} ${plural(people, 'житель написал', 'жителя написали', 'жителей написали')} в бот.${review ? ` ${review} ${plural(review, 'работа ждёт', 'работы ждут', 'работ ждут')} приёмки.` : ''} Сверху то, с чего начать.`
       : 'Как только житель нажмёт в боте «Воды нет» или счётчик покажет падение давления, заявка появится здесь.';
     // no water and weak pressure from one branch, still waiting for a crew, most likely share one cause upstream: one card
@@ -862,7 +900,7 @@
     document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
     $('vList').hidden = b.dataset.v !== 'list'; $('vCrews').hidden = b.dataset.v !== 'crews'; $('vInsp').hidden = b.dataset.v !== 'insp';
     document.body.classList.toggle('wide', b.dataset.v === 'insp');
-    if (b.dataset.v === 'insp') loadInspections();
+    if (b.dataset.v === 'insp') { insp.map?.resize(); loadInspections(); }
     $('vNotice').hidden = $('vNotices').hidden = b.dataset.v !== 'notice';
     if (b.dataset.v === 'crews') { loadCrews(); loadMeters(); }
   });
@@ -870,13 +908,12 @@
   // Case 3: field inspections. The training set ships with the case; the dispatcher reads it as a list,
   // a table or a map, asks the specialist for what a draft lacks and turns a fault into a job for a crew.
   const ISTATE = { ok: ['Исправен', 'var(--water)'], service: ['Требует обслуживания', 'var(--weak)'], repair: ['Требует ремонта', 'var(--dry)'] };
-  const IVIEWS = { list: 'Список', table: 'Таблица', map: 'Карта' };
-  const IFILTERS = { all: 'Все', red: 'У школ и больниц', repair: 'Ремонт', service: 'Обслуживание', draft: 'Черновики' };
+  const PIN_COLOR = { repair: '#D23A2A', service: '#C9820A', ok: '#0A7F97' };
+  const JOB_NOW = { open: 'заявка ждёт бригаду во вкладке «Заявки»', crew_sent: 'бригада едет', on_site: 'бригада на месте', review: 'бригада сдала работу, примите её во вкладке «Заявки»' };
   // objects this close to a complaint's zone show up on its card with their last inspection
   const NEAR_OBJECT_M = 1200;
-  const insp = { objects: [], rows: [], view: 'list', filter: 'all', map: null, said: {} };
-  const isFault = r => r.state === 'service' || r.state === 'repair';
-  const isRed = r => Boolean(isFault(r) && r.near);
+  const insp = { objects: [], rows: [], map: null, pins: [], said: {}, pick: null, open: null };
+  const isFault = r => r?.state === 'service' || r?.state === 'repair';
   const dmy = d => d ? d.split('-').reverse().join('.') : '';
   const coords = r => r.lat != null && r.lng != null ? `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}` : '';
   const absUrl = u => u ? new URL(u, location.href).href : '';
@@ -890,42 +927,61 @@
     lastDrawn = ''; load();
   }
 
-  const shown = () => insp.rows.filter(r => insp.filter === 'all' || (insp.filter === 'draft' ? r.missing.length : insp.filter === 'red' ? isRed(r) : r.state === insp.filter))
-    // the red list goes first: a fault next to a school, a hospital or a kindergarten
-    .sort((a, b) => isRed(b) - isRed(a) || (b.state === 'repair') - (a.state === 'repair'));
-
-  function drawInspections() {
-    const rows = insp.rows, drafts = rows.filter(r => r.missing.length).length, count = k => rows.filter(r => r.state === k).length;
-    $('iTitle').textContent = `${rows.length} ${plural(rows.length, 'осмотр', 'осмотра', 'осмотров')}: ${rows.length - drafts} ${plural(rows.length - drafts, 'полный', 'полных', 'полных')}, ${drafts} ${plural(drafts, 'черновик', 'черновика', 'черновиков')}`;
-    $('iSub').textContent = `Исправны ${count('ok')}, обслуживание ${count('service')}, ремонт ${count('repair')}. Учебные данные кейса, объекты вымышлены.`;
-    $('iView').innerHTML = Object.entries(IVIEWS).map(([k, t]) => chip(t, k === insp.view, `data-iv="${k}"`)).join('');
-    $('iFilter').innerHTML = Object.entries(IFILTERS).map(([k, t]) => chip(t, k === insp.filter, `data-if="${k}"`)).join('');
-    const list = shown();
-    if (insp.view === 'map') return drawInspMap(list);
-    $('iBody').innerHTML = !list.length ? '<p class="empty">Под этот фильтр осмотров нет</p>' : insp.view === 'table' ? inspTable(list) : `<ul>${list.map(inspItem).join('')}</ul>`;
+  // the journal keeps every record; each object is shown by its latest one, the rest is its history
+  const shown = () => insp.rows;
+  const repairing = r => isFault(r) && r.job && r.job.state !== 'fixed';
+  // what to do first: a fault next to a school or hospital, other faults, records with gaps, repairs under way, working ones
+  const rank = r => !r ? 5 : isFault(r) && !r.incident_id && !r.missing.length ? (r.near ? 0 : 1) : r.missing.length ? 2 : repairing(r) ? 3 : 4;
+  function objectsNow() {
+    return insp.objects.map(o => {
+      const all = insp.rows.filter(x => x.object_code === o.code);
+      return { o, r: all[0], past: all.slice(1) };
+    }).sort((a, b) => rank(a.r) - rank(b.r) || a.o.code.localeCompare(b.o.code));
   }
 
-  // one action per record, the one that moves it on: a draft needs its gaps filled, a fault needs a crew
-  function inspItem(r) {
-    const [label, color] = ISTATE[r.state] || ['Состояние не указано', 'var(--ink3)'];
-    const here = r.lat != null ? r : { lat: r.object_lat, lng: r.object_lng };
-    const act = r.missing.length ? `<button class="quiet" data-iask="${r.id}">Попросить дополнить</button>`
-      : isFault(r) && !r.incident_id ? `<button data-ijob="${r.id}">Отправить на ремонт</button>` : '';
-    const ready = crews.filter(c => c.lead);
-    return `<li><div class="what"><i style="background:${color}"></i><span><b>${esc(r.object_code)}</b> · ${esc(r.kind)}</span><small>${label}</small></div>
-      <p class="meta">${esc(r.address)}${r.near ? ` · <span class="red">рядом ${esc(r.near)}</span>` : ''} · ${dmy(r.inspected_on) || 'без даты'}, ${esc(r.inspector || 'специалист не указан')}</p>
-      ${r.note ? `<p class="said">${esc(r.note)}</p>` : ''}
-      ${r.missing.length ? `<p class="far">Нет: ${esc(r.missing.join(', '))}${r.asked_at ? `. Попросили в ${hhmm(r.asked_at)}` : ''}</p>` : ''}
-      ${r.incident_id ? `<p class="done">На ремонте: заявка № ${r.incident_id} во вкладке «Заявки»</p>` : ''}
-      ${act ? `<div class="acts one">${act}</div>` : ''}
-      ${insp.said[r.id] ? `<p class="done">${esc(insp.said[r.id])}</p>` : ''}
-      <details><summary>${r.photo ? 'Фото, место, осмотреть заново' : 'Место, осмотреть заново'}</summary>
-        ${r.photo ? `<a href="${esc(r.photo)}" target="_blank"><img class="big" src="${esc(r.photo)}" alt="Объект ${esc(r.object_code)}, ${esc(r.kind)}" loading="lazy"></a>` : '<p class="meta">Фото нет</p>'}
-        ${here.lat != null ? `<a class="spot" href="https://www.openstreetmap.org/?mlat=${here.lat}&mlon=${here.lng}#map=18/${here.lat}/${here.lng}" target="_blank" rel="noopener">${tiles(here.lat, here.lng)}<i></i></a>
-          <p class="meta">${r.lat != null ? coords(r) : 'Специалист точку не отправил, показана точка из справочника'}</p>` : ''}
-        ${ready.length ? `<p class="meta">Состояние меняется только новым осмотром с фото. Отправить бригаду осмотреть:</p><div class="chips">${ready.map(c =>
-          `<button type="button" data-iorder="${esc(r.object_code)}" data-crew="${esc(c.id)}" data-iid="${r.id}">${esc(c.id)}</button>`).join('')}</div>` : ''}
-        ${r.missing.length ? `<p class="meta"><a href="inspect.html?id=${r.id}">Дополнить самому в форме</a></p>` : ''}
+  function drawInspections() {
+    const now = objectsNow(), need = now.filter(x => rank(x.r) < 2).length, gaps = now.filter(x => x.r?.missing.length).length;
+    const busy = now.filter(x => repairing(x.r)).length;
+    $('iTitle').textContent = need ? `${need} из ${now.length} объектов ждут ремонта или обслуживания` : `Все ${now.length} объектов исправны или уже в работе`;
+    $('iSub').textContent = [gaps && `${gaps} ${plural(gaps, 'запись неполная', 'записи неполные', 'записей неполные')}`, busy && `${busy} на ремонте`, 'Учебные данные кейса, объекты вымышлены']
+      .filter(Boolean).join('. ') + '.';
+    $('iBody').innerHTML = now.map(inspItem).join('');
+    $('iJournal').textContent = `Журнал осмотров: ${insp.rows.length} ${plural(insp.rows.length, 'запись', 'записи', 'записей')}, с датой, специалистом, координатами и фото`;
+    $('iTable').innerHTML = inspTable(insp.rows);
+    drawInspMap(now);
+  }
+
+  // one line on where the object stands and at most one button that moves it on
+  function nextStep(r) {
+    if (!r) return ['Ещё не осматривали', ''];
+    if (r.source === 'repair') return [`Отремонтирован, заявка № ${r.incident_id} принята ${dmy(r.inspected_on)}`, ''];
+    if (r.missing.length) return [`Запись неполная, нет: ${r.missing.join(', ')}${r.asked_at ? `. Попросили в ${hhmm(r.asked_at)}` : ''}`,
+      r.asked_at ? '' : `<button class="quiet" data-iask="${r.id}">Попросить у специалиста</button>`];
+    if (repairing(r)) return [`На ремонте${r.job.crew_id ? `, ${r.job.crew_id}` : ''}: ${JOB_NOW[r.job.state] || r.job.state}`, ''];
+    if (isFault(r) && !r.incident_id) return [r.state === 'repair' ? 'Нужен ремонт' : 'Нужно обслуживание',
+      insp.pick === r.id ? '' : `<button data-ipick="${r.id}">Отправить бригаду</button>`];
+    return ['Исправен, делать ничего не нужно', ''];
+  }
+
+  function inspItem({ o, r, past }) {
+    const [label, color] = r && ISTATE[r.state] || [r ? 'Состояние не указано' : 'Нет данных', 'var(--ink3)'];
+    const [line, button] = nextStep(r), ready = crews.filter(c => c.lead);
+    const before = r?.source === 'repair' ? past.find(x => x.incident_id === r.incident_id && x.photo) : null;
+    const where = r?.lat != null ? coords(r) : `${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}, точка из справочника`;
+    return `<li data-o="${esc(o.code)}"><div class="what"><i style="background:${color}"></i><span><b>${esc(o.code)}</b> · ${esc(o.kind)}</span><small>${label}</small></div>
+      <p class="meta">${esc(o.address)}${o.near ? ` · <span class="red">рядом ${esc(o.near)}</span>` : ''} · ${where}</p>
+      ${r?.note && r.source !== 'repair' ? `<p class="said">${esc(r.note)}</p>` : ''}
+      <p class="now">${esc(line)}</p>
+      ${button ? `<div class="acts one">${button}</div>` : ''}
+      ${insp.pick === r?.id ? `<div class="chips">${ready.map(c => `<button type="button" data-ijob="${r.id}" data-crew="${esc(c.id)}"><b>${esc(c.id)}</b> ${esc(c.lead.split(' ')[0])}, ${c.jobs.length ? `${c.jobs.length} ${plural(c.jobs.length, 'наряд', 'наряда', 'нарядов')}` : 'свободна'}</button>`).join('')}
+        <button type="button" data-ijob="${r.id}">Без бригады, в «Заявки»</button></div>` : ''}
+      ${insp.said[o.code] ? `<p class="done">${esc(insp.said[o.code])}</p>` : ''}
+      <details ${insp.open === o.code ? 'open' : ''}><summary>Фото и история</summary>
+        ${before ? `<div class="pair">${[before, r].map((w, i) => `<figure><a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} ремонта, объект ${esc(o.code)}"></a><figcaption>${i ? 'после' : 'до'}, ${dmy(w.inspected_on)}</figcaption></figure>`).join('')}</div>`
+          : r?.photo ? `<a href="${esc(r.photo)}" target="_blank"><img class="big" src="${esc(r.photo)}" alt="Объект ${esc(o.code)}, ${esc(o.kind)}" loading="lazy"></a>` : '<p class="meta">Фото нет</p>'}
+        <ul class="hist">${(r ? [r, ...past] : []).map(x => `<li>${dmy(x.inspected_on) || 'без даты'} · ${ISTATE[x.state]?.[0] || 'состояние не указано'} · ${esc(x.inspector || 'специалист не указан')}${x.note ? `: ${esc(x.note)}` : ''}</li>`).join('')}</ul>
+        ${ready.length ? `<p class="meta">Осмотреть заново: ${ready.map(c => `<button type="button" class="more" data-iorder="${esc(o.code)}" data-crew="${esc(c.id)}">${esc(c.id)}</button>`).join(' ')}</p>` : ''}
+        ${r?.missing.length ? `<p class="meta"><a href="inspect.html?id=${r.id}">Дополнить самому в форме</a></p>` : ''}
       </details></li>`;
   }
 
@@ -940,28 +996,50 @@
     }).join('')}</tbody></table></div>`;
   }
 
-  // MapLibre loads only when the map view is opened
-  function drawInspMap(list) {
-    $('iBody').innerHTML = '<div id="iMap"></div>';
-    const draw = () => {
-      insp.map?.remove();
-      const pts = list.map(r => ({ r, lat: r.lat ?? r.object_lat, lng: r.lng ?? r.object_lng })).filter(p => p.lat != null);
-      const map = insp.map = new maplibregl.Map({ container: 'iMap', attributionControl: { compact: true },
-        style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] } });
-      const bounds = new maplibregl.LngLatBounds();
-      for (const { r, lat, lng } of pts) {
-        bounds.extend([lng, lat]);
-        const dot = Object.assign(document.createElement('button'), { title: `${r.object_code} · ${r.kind}` });
-        dot.style.cssText = `width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(15,28,31,.4);cursor:pointer;background:${ISTATE[r.state]?.[1] || 'var(--ink3)'}`;
-        new maplibregl.Marker({ element: dot }).setLngLat([lng, lat]).setPopup(new maplibregl.Popup({ offset: 12, maxWidth: '260px' }).setHTML(
-          `<b>${esc(r.object_code)} · ${esc(r.kind)}</b><br>${ISTATE[r.state]?.[0] || 'состояние не указано'}<br>${esc(r.address)}${r.note ? `<br>${esc(r.note)}` : ''}${r.missing.length ? `<br>Не хватает: ${esc(r.missing.join(', '))}` : ''}${r.photo ? `<img src="${esc(r.photo)}" alt="" style="display:block;width:100%;margin-top:6px;border-radius:4px">` : ''}`)).addTo(map);
-      }
-      if (pts.length) map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 0 });
-    };
-    if (window.maplibregl) return draw();
-    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css' });
-    const js = Object.assign(document.createElement('script'), { src: 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js', onload: draw });
-    document.head.append(css, js);
+  // the same light city map as the residents' page, with district outlines and no pipes; MapLibre loads on first open
+  function drawInspMap(now) {
+    // a map built in a hidden tab gets no size, so it waits until the tab is open
+    if ($('vInsp').hidden) return;
+    if (!window.maplibregl) {
+      if (insp.loading) return;
+      insp.loading = true;
+      const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css' });
+      const js = Object.assign(document.createElement('script'), { src: 'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js', onload: () => drawInspMap(objectsNow()) });
+      return document.head.append(css, js);
+    }
+    if (!insp.map) {
+      const map = insp.map = new maplibregl.Map({ container: 'iMap', style: 'https://tiles.openfreemap.org/styles/positron', attributionControl: { compact: true },
+        bounds: [[68.70, 38.52], [68.82, 38.62]] });
+      map.on('load', () => {
+        const firstLabel = map.getStyle().layers.find(l => l.type === 'symbol').id;
+        for (const l of map.getStyle().layers) {
+          if (l.type === 'symbol' && l['source-layer'] !== 'place' && l['source-layer'] !== 'transportation_name') map.setLayoutProperty(l.id, 'visibility', 'none');
+          if (l.type === 'symbol' && l['source-layer'] === 'place') map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ru'], ['get', 'name']]);
+          if (l.id.includes('water') && l.type === 'fill') map.setPaintProperty(l.id, 'fill-color', '#CFE3E6');
+        }
+        map.addLayer({ id: 'houses', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: { 'fill-color': '#D5DCDD' } }, firstLabel);
+        map.addSource('areas', { type: 'geojson', data: AREAS_GEO });
+        map.addLayer({ id: 'area-edge', type: 'line', source: 'areas', paint: { 'line-color': '#7B898C', 'line-width': 1.2, 'line-dasharray': [3, 2] } }, firstLabel);
+        const middle = f => { const ring = f.geometry.coordinates[0][0]; return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]; };
+        map.addSource('area-names', { type: 'geojson', data: { type: 'FeatureCollection', features: AREAS_GEO.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: middle(f) } })) } });
+        map.addLayer({ id: 'area-label', type: 'symbol', source: 'area-names', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 15 },
+          paint: { 'text-color': '#47565A', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+      });
+    }
+    for (const p of insp.pins) p.remove();
+    const bounds = new maplibregl.LngLatBounds();
+    insp.pins = now.map(({ o, r }) => {
+      const at = r?.lat != null ? [r.lng, r.lat] : [o.lng, o.lat];
+      bounds.extend(at);
+      const pin = Object.assign(document.createElement('button'), { type: 'button', className: 'pin' + (insp.open === o.code ? ' on' : ''), title: `${o.code} · ${o.kind}: ${r && ISTATE[r.state]?.[0] || 'нет данных'}` });
+      pin.style.background = repairing(r) ? '#47565A' : PIN_COLOR[r?.state] || '#7B898C';
+      pin.onclick = () => {
+        insp.open = o.code; drawInspections();
+        document.querySelector(`#iBody li[data-o="${CSS.escape(o.code)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      return new maplibregl.Marker({ element: pin }).setLngLat(at).addTo(insp.map);
+    });
+    if (!insp.fitted && now.length) { insp.map.fitBounds(bounds, { padding: 50, maxZoom: 14, duration: 0 }); insp.fitted = true; }
   }
 
   function download(name, type, text) {
@@ -996,23 +1074,24 @@
   $('vInsp').addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.iv) { insp.view = b.dataset.iv; return drawInspections(); }
-    if (b.dataset.if) { insp.filter = b.dataset.if; return drawInspections(); }
+    const code = b.closest('li[data-o]')?.dataset.o;
+    if (b.dataset.ipick) { insp.pick = +b.dataset.ipick; return drawInspections(); }
     if (b.dataset.x) return EXPORTS[b.dataset.x]();
     if (b.dataset.iorder) {
       b.disabled = true;
       const body = await post({ action: 'inspect_order', object: b.dataset.iorder, crew: b.dataset.crew });
       if (!body) return;
-      insp.said[b.dataset.iid] = body.error || `${b.dataset.crew} получила в боте просьбу осмотреть объект ${b.dataset.iorder}`;
+      insp.said[code] = body.error || `${b.dataset.crew} получила в боте просьбу осмотреть объект ${b.dataset.iorder}`;
       return drawInspections();
     }
     const id = +(b.dataset.iask || b.dataset.ijob);
     if (!id) return;
     b.disabled = true;
-    const body = await post({ action: b.dataset.iask ? 'inspect_ask' : 'inspect_job', id });
+    const body = await post({ action: b.dataset.iask ? 'inspect_ask' : 'inspect_job', id, crew: b.dataset.crew });
     if (!body) return;
-    insp.said[id] = body.error || (b.dataset.iask ? (body.sent ? 'Специалисту ушло в бот, что дополнить' : 'Записали. Этот осмотр внесён не из бота, скажите специалисту сами')
-      : `Заявка № ${body.incident} во вкладке «Заявки», отправьте туда бригаду`);
+    insp.pick = null;
+    insp.said[code] = body.error || (b.dataset.iask ? (body.sent ? 'Специалисту ушло в бот, что дополнить' : 'Записали. Этот осмотр внесён не из бота, скажите специалисту сами')
+      : body.crew ? `${body.crew} получила наряд в боте, заявка № ${body.incident}` : `Заявка № ${body.incident} во вкладке «Заявки», отправьте туда бригаду`);
     loadInspections();
   });
 
