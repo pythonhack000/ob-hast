@@ -292,15 +292,19 @@
       ${w.voice ? `<audio controls preload="none" src="${esc(w.voice)}"></audio>` : ''}</div></li>`;
   }
 
-  // the lead's open requests: a hold until "resumed", a valve to shut until the dispatcher says it is shut
+  // the lead's open requests: a hold until "resumed", a valve to shut until the dispatcher says it is shut;
+  // the lead may send several texts, photos and voice messages for one request, all of them are shown
+  function pendingAsk(r, ask, answer) {
+    const done = r.work.findLastIndex(w => w.step === answer);
+    return r.work.filter((w, i) => w.step === ask && i > done);
+  }
   function asks(r) {
     if (r.state !== 'on_site') return '';
-    const pending = (ask, answer) => { const w = r.work.filter(x => x.step === ask || x.step === answer).at(-1); return w?.step === ask ? w : null; };
-    const line = (w, title) => `<p><b class="far">${title}</b>, ${hhmm(w.at)}${w.note ? ': ' + esc(w.note) : ''}</p>
-      ${w.photo ? `<a href="${esc(w.photo)}" target="_blank"><img class="ask" src="${esc(w.photo)}" alt="${title}, ${hhmm(w.at)}"></a>` : ''}${w.voice ? `<audio controls preload="none" src="${esc(w.voice)}"></audio>` : ''}`;
-    const valve = pending('shutoff', 'shut'), hold = pending('hold', 'resumed');
-    return (valve ? line(valve, 'Бригада просит перекрыть узел') + `<div class="acts one"><button class="ok" data-id="${r.id}" data-a="shut">Узел перекрыт, сказать бригаде</button></div>` : '')
-      + (hold ? line(hold, 'Бригада отложила работу') : '');
+    const block = (ws, title) => `<p><b class="far">${title}</b>, ${hhmm(ws[0].at)}</p>` + ws.map(w => `${w.note ? `<p>${esc(w.note)}</p>` : ''}
+      ${w.photo ? `<a href="${esc(w.photo)}" target="_blank"><img class="ask" src="${esc(w.photo)}" alt="${title}, ${hhmm(w.at)}"></a>` : ''}${w.voice ? `<audio controls preload="none" src="${esc(w.voice)}"></audio>` : ''}`).join('');
+    const valve = pendingAsk(r, 'shutoff', 'shut'), hold = pendingAsk(r, 'hold', 'resumed');
+    return (valve.length ? block(valve, 'Бригада просит перекрыть узел') + `<div class="acts one"><button class="ok" data-id="${r.id}" data-a="shut">Узел перекрыт, сказать бригаде</button></div>` : '')
+      + (hold.length ? block(hold, 'Бригада отложила работу') : '');
   }
 
   function work(r) {
@@ -380,7 +384,7 @@
   const SUPPLY = ['no_water', 'low_pressure'];
   const WEIGHT = { no_water: 3, leak: 2.5, dirty_water: 2, low_pressure: 1, other: 1 };
   const FIXED_TIER = 4;
-  const valveAsked = r => r.state === 'on_site' && r.work.filter(w => w.step === 'shutoff' || w.step === 'shut').at(-1)?.step === 'shutoff';
+  const valveAsked = r => r.state === 'on_site' && pendingAsk(r, 'shutoff', 'shut').length > 0;
   const homesText = n => `${n.toLocaleString('ru-RU')} ${plural(n, 'квартира', 'квартиры', 'квартир')}`;
   function priority(items) {
     if (items.some(r => r.state === 'fixed')) return { tier: FIXED_TIER, score: Date.parse(items[0].fixed_at) };

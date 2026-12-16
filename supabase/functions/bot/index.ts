@@ -227,6 +227,8 @@ async function onCallback(cb: Record<string, any>) {
 Deno.serve(async (req) => {
   if (req.headers.get("x-telegram-bot-api-secret-token") !== WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
   const update = await req.json();
+  const from = update.message?.chat.id ?? update.callback_query?.message.chat.id;
+  if (from && await must<{ chat_id: number } | null>(db.from("blocked_chats").select("chat_id").eq("chat_id", from).maybeSingle())) return new Response("ok");
   try {
     if (update.message) await onMessage(update.message);
     else if (update.callback_query) await onCallback(update.callback_query);

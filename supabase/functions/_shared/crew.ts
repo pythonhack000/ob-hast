@@ -39,7 +39,8 @@ const T = {
     here: "Я на месте", found: "Нашли поломку", done: "Работа закончена", changeEta: "Сменить срок", changeCause: "Сменить причину", team: "Состав бригады",
     need: "Сообщить диспетчеру", resume: "Продолжаем работу", askNeed: "Что сообщить диспетчеру?",
     needs: { shutoff: "Нужно перекрыть узел", hold: "Откладываем работу" } as Record<Ask, string>,
-    askNeedNote: { shutoff: "Какой узел и где? Напишите или пришлите фото с подписью.", hold: "Почему откладываете и до когда? Напишите, пришлите фото или голосовое." } as Record<Ask, string>,
+    askNeedNote: { shutoff: "Какой узел и где? Шлите текст, фото и голосовые, сколько нужно. Всё отправили: «Готово».", hold: "Почему откладываете и до когда? Шлите текст, фото и голосовые, сколько нужно. Всё отправили: «Готово»." } as Record<Ask, string>,
+    askSent: "Готово", added: "Добавили. Ещё что-то шлите, всё отправили: «Готово».", askEmpty: "Пока ничего не пришло. Напишите, пришлите фото или голосовое.",
     needSent: "Диспетчер получил. Как перекроют, придёт сюда.", held: "Работа отложена, диспетчер видит причину. Вернулись: «Продолжаем работу».",
     resumed: "Продолжаем. Диспетчер это видит.",
     card: (no: number, what: string, where: string, homes: number, since: string, lead: boolean) =>
@@ -79,7 +80,8 @@ const T = {
     here: "Ман дар ҷой", found: "Вайронӣ ёфтем", done: "Кор тамом шуд", changeEta: "Иваз кардани мӯҳлат", changeCause: "Иваз кардани сабаб", team: "Ҳайати бригада",
     need: "Ба диспетчер хабар", resume: "Корро идома медиҳем", askNeed: "Ба диспетчер чӣ хабар диҳем?",
     needs: { shutoff: "Гиреҳро бастан лозим", hold: "Корро мавқуф мегузорем" } as Record<Ask, string>,
-    askNeedNote: { shutoff: "Кадом гиреҳ ва дар куҷо? Нависед ё акс бо тавзеҳ фиристед.", hold: "Чаро мавқуф мегузоред ва то кай? Нависед, акс ё овоз фиристед." } as Record<Ask, string>,
+    askNeedNote: { shutoff: "Кадом гиреҳ ва дар куҷо? Матн, акс ва овоз фиристед, чанд ки лозим. Ҳамаашро фиристодед: «Тайёр».", hold: "Чаро мавқуф мегузоред ва то кай? Матн, акс ва овоз фиристед, чанд ки лозим. Ҳамаашро фиристодед: «Тайёр»." } as Record<Ask, string>,
+    askSent: "Тайёр", added: "Илова шуд. Боз чизе бошад фиристед, ҳамаашро фиристодед: «Тайёр».", askEmpty: "Ҳоло чизе нарасид. Нависед, акс ё овоз фиристед.",
     needSent: "Диспетчер гирифт. Вақте ки бастанд, ба ин ҷо меояд.", held: "Кор мавқуф гузошта шуд, диспетчер сабабро мебинад. Баргаштед: «Корро идома медиҳем».",
     resumed: "Идома медиҳем. Диспетчер мебинад.",
     card: (no: number, what: string, where: string, homes: number, since: string, lead: boolean) =>
@@ -113,7 +115,7 @@ const T = {
 };
 
 const pick = (lang: Lang): L => (lang === "tg" ? "tg" : "ru");
-type Button = "here" | "found" | "done" | "changeEta" | "changeCause" | "team" | "need" | "resume";
+type Button = "here" | "found" | "done" | "changeEta" | "changeCause" | "team" | "need" | "resume" | "askSent";
 const is = (text: string, key: Button) => T.ru[key] === text || T.tg[key] === text;
 const say = (chat: number, text: string, markup?: unknown) => tg("sendMessage", { chat_id: chat, text, reply_markup: markup });
 const inline = (rows: [string, string][][]) => ({ inline_keyboard: rows.map((r) => r.map(([text, callback_data]) => ({ text, callback_data }))) });
@@ -259,14 +261,25 @@ async function found(m: Member, lang: Lang, place: string, fileId: string) {
   return askCause(m, lang, result.incident);
 }
 
-// the lead's message after "hold" or "shut off a valve": a photo with a caption, a voice message or text
-async function sendAsk(m: Member, lang: Lang, job: Job, ask: Ask, msg: Record<string, any>) {
+// after "hold" or "shut off a valve" every text, photo and voice message of the lead goes into that request until "Done"
+const askKeyboard = (lang: Lang) => ({ keyboard: [[T[pick(lang)].askSent]], resize_keyboard: true });
+async function addToAsk(m: Member, lang: Lang, job: Job, ask: Ask, msg: Record<string, any>) {
   const t = T[pick(lang)], photoId: string | undefined = msg.photo?.at(-1)?.file_id;
   const photo = photoId ? await keepFile(photoId, job.id, "jpg", "image/jpeg") : undefined;
   const voice = msg.voice ? await keepFile(msg.voice.file_id, job.id, "ogg", "audio/ogg") : undefined;
   const note = (msg.caption ?? msg.text ?? "").slice(0, 1000) || undefined;
-  if (!photo && !voice && !note) return say(m.chat_id, t.askNeedNote[ask]);
+  if (!photo && !voice && !note) return say(m.chat_id, t.askNeedNote[ask], askKeyboard(lang));
   await entry(m, job.id, ask, { photo, voice, note });
+  return say(m.chat_id, t.added, askKeyboard(lang));
+}
+
+async function finishAsk(m: Member, lang: Lang, job: Job, ask: Ask) {
+  const t = T[pick(lang)];
+  const since = await must<{ created_at: string }[]>(db.from("work_log").select("created_at").eq("incident_id", job.id)
+    .in("step", ask === "hold" ? ["resumed"] : ["shut"]).order("created_at", { ascending: false }).limit(1));
+  let sent = db.from("work_log").select("id").eq("incident_id", job.id).eq("step", ask);
+  if (since[0]) sent = sent.gt("created_at", since[0].created_at);
+  if (!(await must<{ id: number }[]>(sent)).length) return say(m.chat_id, t.askEmpty, askKeyboard(lang));
   await setAwaiting(m, null);
   return say(m.chat_id, ask === "hold" ? t.held : t.needSent, keyboard(m, lang, job, ask === "hold" || await isHeld(job.id)));
 }
@@ -324,7 +337,8 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
   if (msg.location) return job.state === "crew_sent" ? arrive(m, lang, job, msg.location.latitude, msg.location.longitude) : say(m.chat_id, t.already);
   if (job.state !== "on_site") return m.role === "lead" ? showJob(m, lang) : say(m.chat_id, t.notStarted);
   if (is(text, "need")) return say(m.chat_id, t.askNeed, inline(ASKS.map((a) => [[t.needs[a], `n:${job.id}:${a}`]] as [string, string][])));
-  if (awaiting.startsWith("ask:")) return sendAsk(m, lang, job, awaiting.slice(4) as Ask, msg);
+  if (awaiting.startsWith("ask:") && is(text, "askSent")) return finishAsk(m, lang, job, awaiting.slice(4) as Ask);
+  if (awaiting.startsWith("ask:") && !["resume", "done", "need"].some((k) => is(text, k as Button))) return addToAsk(m, lang, job, awaiting.slice(4) as Ask, msg);
   if (is(text, "resume")) {
     await entry(m, job.id, "resumed");
     return say(m.chat_id, t.resumed, keyboard(m, lang, job));
@@ -354,7 +368,7 @@ export async function onCrewCallback(m: Member, lang: Lang, type: string, value:
 
   if (type === "n" && (ASKS as string[]).includes(choice)) {
     await setAwaiting(m, `ask:${choice}`);
-    return say(m.chat_id, t.askNeedNote[choice as Ask]);
+    return say(m.chat_id, t.askNeedNote[choice as Ask], askKeyboard(lang));
   }
   if (type === "c" && (CAUSES as readonly string[]).includes(choice)) {
     await must(db.from("incidents").update({ cause: choice }).eq("id", id));
