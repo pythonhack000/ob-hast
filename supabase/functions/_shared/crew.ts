@@ -1,5 +1,6 @@
 // The crew side of the bot. The lead takes the job: arrival by location, what broke and by when,
 // photos before and after, a hold or a valve to shut, handing the work in. Workers add photos, voice and notes to the timeline.
+import { INSPECT, isInspectButton, listObjects, onInspectMessage } from "./inspect.ts";
 import { CAUSE, CAUSES, Cause, db, diagnosed, hhmm, keepFile, Lang, log, must, notify, tg } from "./work.ts";
 
 const BOT = "ob_hast_bot";
@@ -140,12 +141,12 @@ const activeJob = (crewId: string) =>
     .order("crew_sent_at").limit(1).maybeSingle());
 
 function keyboard(m: Member, lang: Lang, job: Job | null, held = false) {
-  const t = T[pick(lang)];
-  if (m.role !== "lead") return { keyboard: [[t.found]], resize_keyboard: true };
-  if (job?.state === "crew_sent") return { keyboard: [[{ text: t.here, request_location: true }], [t.found]], resize_keyboard: true };
+  const t = T[pick(lang)], inspect = INSPECT[pick(lang)].inspect;
+  if (m.role !== "lead") return { keyboard: [[t.found, inspect]], resize_keyboard: true };
+  if (job?.state === "crew_sent") return { keyboard: [[{ text: t.here, request_location: true }], [t.found, inspect]], resize_keyboard: true };
   if (job?.state === "on_site" && held) return { keyboard: [[t.resume], [t.need]], resize_keyboard: true };
   if (job?.state === "on_site") return { keyboard: [[t.done], [t.changeEta, t.changeCause], [t.need]], resize_keyboard: true };
-  return { keyboard: [[t.found, t.team]], resize_keyboard: true };
+  return { keyboard: [[t.found, inspect], [t.team]], resize_keyboard: true };
 }
 
 async function showJob(m: Member, lang: Lang) {
@@ -316,6 +317,8 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
   const t = T[pick(lang)], text: string = msg.text ?? "", awaiting = m.awaiting ?? "";
   const photoId: string | undefined = msg.photo?.at(-1)?.file_id;
 
+  if (awaiting.startsWith("insp:")) return onInspectMessage(m, lang, Number(awaiting.slice(5)), msg, () => showJob(m, lang));
+  if (isInspectButton(text)) return listObjects(m, lang);
   if (is(text, "found")) {
     await setAwaiting(m, "found_place");
     return say(m.chat_id, t.askFoundPlace, { keyboard: [[{ text: t.found, request_location: true }]], resize_keyboard: true, one_time_keyboard: true });

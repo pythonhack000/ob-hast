@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Об ҳаст? · осмотр объекта</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #0F1C1F; --ink2: #47565A; --ink3: #7B898C; --paper: #F3F6F6; --water: #0A7F97; --dry: #D23A2A; --weak: #C9820A; --line: rgba(15, 28, 31, .12); }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/1.4 "Golos Text", sans-serif; color: var(--ink); background: var(--paper); font-variant-numeric: tabular-nums; max-width: 520px; margin: 0 auto; padding: 16px 16px 40px; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  header b { font-weight: 600; color: var(--ink2); }
+  header a { color: var(--water); font-size: 14px; text-decoration: none; }
+  h1 { margin-top: 14px; font-size: 22px; font-weight: 500; line-height: 1.25; }
+  .note { margin-top: 6px; color: var(--ink2); }
+  form { margin-top: 18px; display: grid; gap: 18px; }
+  label, legend { display: block; font-size: 13px; color: var(--ink2); }
+  fieldset { border: 0; padding: 0; min-width: 0; }
+  legend { margin-bottom: 8px; padding: 0; }
+  input, select, textarea { width: 100%; margin-top: 4px; padding: 0 12px; height: 48px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 16px; }
+  textarea { height: auto; min-height: 96px; padding: 10px 12px; resize: vertical; }
+  .ref { margin-top: 6px; font-size: 13px; color: var(--ink3); }
+  .ref b { color: var(--dry); font-weight: 500; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .gps { margin-top: 8px; width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-weight: 500; cursor: pointer; }
+  .states { display: grid; gap: 6px; }
+  .states button { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 16px; text-align: left; cursor: pointer; transition: background-color .12s, border-color .12s; }
+  .states i { width: 12px; height: 12px; border-radius: 50%; }
+  .states button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: #fff; font-weight: 500; }
+  .shot { margin-top: 8px; display: block; width: 100%; max-height: 300px; object-fit: cover; border-radius: 4px; }
+  .need { font-size: 14px; color: var(--weak); }
+  .need.ok { color: var(--water); }
+  .save { height: 52px; border: 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 500; font-size: 16px; cursor: pointer; }
+  .save:disabled { background: #B9C3C5; cursor: default; }
+  .result { padding: 12px; border-radius: 4px; background: #E3EEF0; }
+  .result a { color: var(--water); }
+  .err { color: var(--dry); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><b>Об ҳаст? · осмотр</b><a href="operator.html">Диспетчерская</a></header>
+<h1 id="title">Новый осмотр</h1>
+<p class="note">Учебный набор кейса: объекты и записи вымышлены. Запись без обязательных полей сохранится черновиком, и в ней будет видно, чего не хватает.</p>
+
+<form id="pinForm" hidden>
+  <label>PIN диспетчерской<input id="pin" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+  <button class="save">Войти</button>
+  <p class="err" id="pinErr" hidden></p>
+</form>
+
+<form id="f" hidden>
+  <label>Объект<select id="object" required></select></label>
+  <p class="ref" id="ref"></p>
+  <div class="two">
+    <label>Дата<input type="date" id="date"></label>
+    <label>Специалист<input id="inspector" placeholder="Фамилия И." autocomplete="name"></label>
+  </div>
+  <fieldset><legend>Координаты места осмотра</legend>
+    <div class="two"><input id="lat" inputmode="decimal" placeholder="Широта, 38.57" aria-label="Широта"><input id="lng" inputmode="decimal" placeholder="Долгота, 68.78" aria-label="Долгота"></div>
+    <button type="button" class="gps" id="gps">Взять координаты телефона</button>
+  </fieldset>
+  <fieldset><legend>Состояние</legend><div class="states" id="states"></div></fieldset>
+  <label>Замечание<textarea id="note" placeholder="Что увидели, например: на фланцах следы коррозии"></textarea></label>
+  <label>Фото<input type="file" id="photo" accept="image/*" capture="environment"></label>
+  <img class="shot" id="shot" alt="Фото к осмотру" hidden>
+  <p class="need" id="need"></p>
+  <button class="save" id="save">Сохранить</button>
+  <div class="result" id="result" hidden></div>
+</form>
+
+<script>
+  const OPS = 'https://zieioaimuosozshkvxfg.supabase.co/functions/v1/ops';
+  const STATES = { ok: ['Исправен', 'var(--water)'], service: ['Требует обслуживания', 'var(--weak)'], repair: ['Требует ремонта', 'var(--dry)'] };
+  // a phone photo is resized before upload: 1600 px is enough to see corrosion and keeps the request small
+  const PHOTO_SIDE = 1600;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let editing = Number(new URLSearchParams(location.search).get('id')) || null;
+  let pin = localStorage.getItem('ops-pin'), objects = [], state = null, photo = null, oldPhoto = null;
+
+  function missing() {
+    const out = [];
+    if (!$('date').value) out.push('дата');
+    if (!$('inspector').value.trim()) out.push('специалист');
+    if (!$('lat').value.trim() || !$('lng').value.trim()) out.push('координаты');
+    if (!state) out.push('состояние');
+    if (state && state !== 'ok' && !$('note').value.trim()) out.push('замечание');
+    if (state && state !== 'ok' && !photo && !oldPhoto) out.push('фото');
+    return out;
+  }
+
+  function check() {
+    const gaps = missing();
+    $('need').className = 'need' + (gaps.length ? '' : ' ok');
+    $('need').textContent = gaps.length ? `Не хватает: ${gaps.join(', ')}. ${state && state !== 'ok' ? 'При неисправности замечание и фото обязательны.' : ''}` : 'Всё заполнено';
+    $('save').textContent = gaps.length ? 'Сохранить черновик' : 'Сохранить осмотр';
+    document.querySelectorAll('#states button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === state));
+  }
+
+  function showRef() {
+    const o = objects.find(x => x.code === $('object').value);
+    $('ref').innerHTML = o ? `${esc(o.address)}${o.near ? ` · <b>рядом ${esc(o.near)}</b>` : ''}` : '';
+  }
+
+  async function start() {
+    $('pinForm').hidden = true; $('f').hidden = false;
+    const data = await fetch(OPS + '?inspections').then(r => r.json());
+    objects = data.objects;
+    $('object').innerHTML = objects.map(o => `<option value="${o.code}">${o.code} · ${esc(o.kind)}</option>`).join('');
+    $('states').innerHTML = Object.entries(STATES).map(([k, [label, color]]) => `<button type="button" data-s="${k}" aria-pressed="false"><i style="background:${color}"></i>${label}</button>`).join('');
+    $('date').value = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+    $('inspector').value = localStorage.getItem('inspector') || '';
+    const r = editing && data.inspections.find(x => x.id === editing);
+    if (r) {
+      $('title').textContent = `Дополнить осмотр объекта ${r.object_code}`;
+      $('object').value = r.object_code; $('object').disabled = true;
+      $('date').value = r.inspected_on || ''; $('inspector').value = r.inspector || '';
+      $('lat').value = r.lat ?? ''; $('lng').value = r.lng ?? ''; $('note').value = r.note || '';
+      state = r.state; oldPhoto = r.photo;
+      if (r.photo) { $('shot').src = r.photo; $('shot').hidden = false; }
+    }
+    showRef(); check();
+  }
+
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, PHOTO_SIDE / Math.max(img.width, img.height));
+        const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', .82));
+      };
+      img.onerror = () => reject(new Error('Не получилось открыть фото'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  $('states').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state = b.dataset.s; check(); } });
+  $('object').addEventListener('change', showRef);
+  $('f').addEventListener('input', check);
+  $('photo').addEventListener('change', async () => {
+    const file = $('photo').files[0];
+    if (!file) return;
+    photo = await shrink(file).catch(e => { $('need').textContent = e.message; return null; });
+    if (photo) { $('shot').src = photo; $('shot').hidden = false; }
+    check();
+  });
+  $('gps').addEventListener('click', () => {
+    $('gps').textContent = 'Ищем спутники…';
+    navigator.geolocation.getCurrentPosition(p => {
+      $('lat').value = p.coords.latitude.toFixed(6); $('lng').value = p.coords.longitude.toFixed(6);
+      $('gps').textContent = `Точность ${Math.round(p.coords.accuracy)} м, взять ещё раз`; check();
+    }, () => { $('gps').textContent = 'Телефон не дал координаты, введите их вручную'; }, { enableHighAccuracy: true, timeout: 15000 });
+  });
+
+  $('f').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('save').disabled = true;
+    localStorage.setItem('inspector', $('inspector').value.trim());
+    const body = { action: 'inspect', id: editing, object: $('object').value, date: $('date').value, inspector: $('inspector').value,
+      lat: $('lat').value.replace(',', '.'), lng: $('lng').value.replace(',', '.'), state, note: $('note').value, photo };
+    const res = await fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin }, body: JSON.stringify(body) }).catch(() => null);
+    $('save').disabled = false;
+    if (res?.status === 401) { localStorage.removeItem('ops-pin'); location.reload(); return; }
+    const out = res ? await res.json().catch(() => ({ error: 'Сервер ответил непонятно' })) : { error: 'Нет связи, нажмите ещё раз' };
+    $('result').hidden = false;
+    $('result').innerHTML = out.error ? `<span class="err">${esc(out.error)}</span>`
+      : out.missing.length ? `Сохранено черновиком, не хватает: ${esc(out.missing.join(', '))}. <a href="inspect.html?id=${out.id}">Дополнить</a> · <a href="inspect.html">Новый осмотр</a>`
+      : `Осмотр сохранён, диспетчер его видит. <a href="inspect.html">Новый осмотр</a> · <a href="operator.html#inspections">Все осмотры</a>`;
+    // a second press updates the same record instead of making a copy
+    if (!out.error && !editing) { editing = out.id; history.replaceState(null, '', `inspect.html?id=${out.id}`); }
+    if (!out.error && photo) { oldPhoto = true; photo = null; }
+  });
+
+  $('pinForm').addEventListener('submit', e => {
+    e.preventDefault();
+    pin = $('pin').value.trim();
+    localStorage.setItem('ops-pin', pin);
+    start();
+  });
+
+  if (pin) start(); else $('pinForm').hidden = false;
+</script>
+</body>
+</html>

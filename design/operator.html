@@ -120,18 +120,50 @@
   ol.sent .spot::after { content: '© OpenStreetMap'; position: absolute; right: 0; bottom: 0; padding: 1px 4px; font-size: 11px; color: var(--ink2); background: rgba(255, 255, 255, .8); }
   ol.log audio { display: block; margin-top: 4px; width: 100%; height: 36px; }
   .ret { margin: 10px 0 0 20px; display: grid; gap: 8px; }
-  .ret textarea, #qNote, #qZone { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; }
+  .ret textarea, #qNote, #qFind { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; }
   .ret textarea { min-height: 72px; resize: vertical; }
   .ret .acts { margin-left: 0; }
   .ret .chips button { text-align: left; padding: 8px 12px; }
   .call { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
   #vCall { margin-top: 10px; display: grid; gap: 8px; }
-  #qZone, #qNote { height: 44px; }
+  #qFind, #qNote { height: 44px; }
+  #qList { margin-top: 8px; }
+  #qList h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+  #qList h3:first-child { margin-top: 0; }
+  #qList .picked { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; border-radius: 4px; background: #E3EEF0; }
+  #qList .picked b { font-weight: 600; }
   #cNew { margin-top: 8px; }
   .demo { margin: 6px 0 0 20px; font-size: 13px; color: var(--ink3); }
   .demo button { padding: 4px 0; border: 0; background: none; color: var(--water); font-size: 13px; font-weight: 500; cursor: pointer; }
   #cNew input { font-size: 16px; letter-spacing: 0; }
   #cList .meta, #mList .meta { line-height: 1.5; }
+  body.wide { max-width: 1080px; }
+  .bar { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  a.new { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 500; text-decoration: none; }
+  #iFilter { margin-top: 8px; }
+  #iBody .meta { line-height: 1.5; }
+  #iBody .said { margin: 6px 0 0 20px; white-space: pre-wrap; }
+  #iBody .far { margin: 6px 0 0 20px; color: var(--weak); }
+  #iBody .red { color: var(--dry); font-weight: 500; }
+  #iBody details { margin: 8px 0 0 20px; }
+  #iBody summary { color: var(--water); cursor: pointer; }
+  #iBody img.big { display: block; margin-top: 8px; width: 100%; max-width: 480px; border-radius: 4px; }
+  #iBody .spot, .near .spot { position: relative; display: block; margin-top: 8px; height: 180px; max-width: 480px; overflow: hidden; border-radius: 4px; background: var(--line); }
+  #iBody .spot img { position: absolute; width: 256px; height: 256px; margin: 0; border-radius: 0; }
+  #iBody .spot i { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; border: 4px solid var(--ink); }
+  #iBody .spot::after { content: '© OpenStreetMap'; position: absolute; right: 0; bottom: 0; padding: 1px 4px; font-size: 11px; color: var(--ink2); background: rgba(255, 255, 255, .8); }
+  #iBody .acts { max-width: 480px; }
+  .scroll { margin-top: 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { font-weight: 500; color: var(--ink2); white-space: nowrap; }
+  td.gap { color: var(--weak); }
+  #iMap { margin-top: 16px; height: 460px; border-radius: 6px; overflow: hidden; background: var(--line); }
+  .exports { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .exports button { height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-weight: 500; cursor: pointer; }
+  .near { margin: 8px 0 0 20px; font-size: 14px; color: var(--ink2); }
+  .near b { font-weight: 600; color: var(--ink); }
+  .near .chips { margin-top: 6px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -146,16 +178,24 @@
 </section>
 
 <section id="desk" hidden>
-  <nav class="tabs" role="tablist"><button role="tab" data-v="list" aria-selected="true">Заявки</button><button role="tab" data-v="crews" aria-selected="false">Бригады</button><button role="tab" data-v="notice" aria-selected="false">Объявление жителям</button></nav>
+  <nav class="tabs" role="tablist"><button role="tab" data-v="list" aria-selected="true">Заявки</button><button role="tab" data-v="insp" aria-selected="false">Осмотры</button><button role="tab" data-v="crews" aria-selected="false">Бригады</button><button role="tab" data-v="notice" aria-selected="false">Объявления</button></nav>
   <div id="vList">
     <h1 id="title">Загружаем заявки</h1>
     <p class="note" id="sub"></p>
     <p class="err" id="err" hidden></p>
     <ul id="list"></ul>
     <details class="call"><summary>Заявка со звонка</summary>
-      <form id="vCall"><div class="chips" id="qKind"></div><select id="qZone" aria-label="Зона"></select>
+      <form id="vCall"><div class="chips" id="qKind"></div><div class="zpick"><input id="qFind" placeholder="Зона: начните вводить, например 101 или Сино" autocomplete="off" aria-label="Поиск зоны"><div id="qList"></div></div>
         <input id="qNote" placeholder="Подробности, например: 3 подъезд, течёт из-под асфальта"><button class="send">Добавить заявку</button>
         <p class="sent" id="qDone" hidden></p></form></details>
+  </div>
+  <div id="vInsp" hidden>
+    <h1 id="iTitle">Загружаем осмотры</h1>
+    <p class="note" id="iSub"></p>
+    <div class="bar"><div class="chips" id="iView"></div><a class="new" href="inspect.html">Новый осмотр</a></div>
+    <div class="chips" id="iFilter"></div>
+    <div id="iBody"></div>
+    <div class="exports"><button type="button" data-x="csv">Таблица для Excel</button><button type="button" data-x="geojson">GeoJSON для ГИС</button><button type="button" data-x="report">Отчёт для печати</button></div>
   </div>
   <div id="vCrews" hidden>
     <h1 id="cTitle">Загружаем бригады</h1>
@@ -347,7 +387,7 @@
       aria-label="Точка жителя на карте">${tiles(e.lat, e.lng)}<i></i></a>`;
     // one line each; the full text, the photo and the spot open on a click
     return `<div class="work"><ol class="sent">${items.map((e, n) => `<li><details data-open="e${r.id}-${n}"><summary>
-        <time>${hhmm(e.at)}</time><span><b>${e.source === 'operator' ? 'Звонок' : 'Житель'}${e.sent > 1 ? `, ${e.sent} раза` : ''}:</b> ${e.note ? esc(e.note) : e.voice ? 'голосовое' : 'без комментария'}</span>
+        <time>${hhmm(e.at)}</time><span><b>${e.source !== 'operator' ? 'Житель' : /^Осмотр объекта/.test(e.note || '') ? 'Осмотр' : 'Звонок'}${e.sent > 1 ? `, ${e.sent} раза` : ''}:</b> ${e.note ? esc(e.note) : e.voice ? 'голосовое' : 'без комментария'}</span>
         ${e.photo ? `<img src="${esc(e.photo)}" alt="" loading="lazy">` : ''}</summary>
       ${e.note ? `<p class="said">${esc(e.note)}</p>` : ''}
       ${e.voice ? `<audio controls preload="none" src="${esc(e.voice)}"></audio>` : ''}
@@ -416,7 +456,7 @@
     const from = r.sources.filter(s => s !== 'resident').map(s => SOURCE[s]);
     return `<li data-k="${r.id}"><div class="what"><i style="background:${r.state === 'fixed' ? 'var(--water)' : r.state === 'review' ? 'var(--ink)' : color}"></i><span>${head}<b>${label}</b> · ${esc(where)}</span><small>${crewState(r)}</small></div>
       ${why}<p class="meta">${r.reporters ? `${r.reporters} ${plural(r.reporters, 'житель', 'жителя', 'жителей')} с ${hhmm(r.opened_at)}` : `с ${hhmm(r.opened_at)}`}${from.length ? ', ' + from.join(', ') : ''} · в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')} · ${homesText(r.households)}</p>
-      ${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
+      ${nearObjects(r)}${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
   }
 
   function draw(rows) {
@@ -465,6 +505,13 @@
     if (!b) return;
     if (b.dataset.pick) { ui.pick = b.dataset.pick; return load(); }
     if (b.dataset.more) { ui.more[b.dataset.more] = true; return load(); }
+    if (b.dataset.iorder) {
+      b.disabled = true;
+      const body = await post({ action: 'inspect_order', object: b.dataset.iorder, crew: b.dataset.crew });
+      if (!body) return;
+      done['o' + b.closest('li').dataset.k] = body.error || `${b.dataset.crew} получила в боте просьбу осмотреть объект ${b.dataset.iorder}`;
+      lastDrawn = ''; return load();
+    }
     if (b.dataset.junk) {
       b.disabled = true;
       const body = await post({ action: 'junk', report: +b.dataset.junk });
@@ -586,18 +633,46 @@
     loadMeters(); load();
   });
 
-  const call = { kind: 'no_water' };
+  // the zone of a phoned-in complaint: districts first, a district opens its zones, typing searches all of them
+  const call = { kind: 'no_water', zone: null, district: null };
+  const ZONES_FOUND_MAX = 40;
   function drawCall() {
-    const zone = $('qZone').value;
     $('qKind').innerHTML = ['no_water', 'low_pressure', 'dirty_water', 'leak', 'other'].map(k => chip(KIND[k][0], k === call.kind, `data-q="${k}"`)).join('');
-    $('qZone').innerHTML = '<option value="">Зона</option>' + Object.entries(zonesByDistrict).map(([d, zs]) =>
-      `<optgroup label="${esc(d)}">${zs.map(z => `<option>${esc(z)}</option>`).join('')}</optgroup>`).join('');
-    $('qZone').value = zone;
+    $('qFind').hidden = Boolean(call.zone);
+    if (call.zone) {
+      $('qList').innerHTML = `<p class="picked"><span>Зона: <b>${esc(call.zone)}</b>, ${esc(call.district)}</span><button type="button" class="more" data-zclear>Сменить</button></p>`;
+      return;
+    }
+    const q = $('qFind').value.trim().toLowerCase();
+    const zones = (d, zs) => `<h3>${esc(d)}</h3><div class="chips zones">${zs.map(z => chip(z, false, `data-z="${esc(z)}" data-zd="${esc(d)}"`)).join('')}</div>`;
+    if (q) {
+      const found = Object.entries(zonesByDistrict).map(([d, zs]) => [d, d.toLowerCase().includes(q) ? zs : zs.filter(z => z.toLowerCase().includes(q))])
+        .filter(([, zs]) => zs.length);
+      const total = found.reduce((n, [, zs]) => n + zs.length, 0);
+      $('qList').innerHTML = !found.length ? '<p class="meta">Такой зоны нет, проверьте написание</p>'
+        : found.map(([d, zs]) => zones(d, zs.slice(0, ZONES_FOUND_MAX))).join('') + (total > ZONES_FOUND_MAX ? '<p class="meta">Показаны не все, уточните поиск</p>' : '');
+      return;
+    }
+    $('qList').innerHTML = call.district
+      ? zones(call.district, zonesByDistrict[call.district]) + '<button type="button" class="more" data-zback>Все районы</button>'
+      : `<div class="chips">${Object.keys(zonesByDistrict).map(d => chip(d, false, `data-zopen="${esc(d)}"`)).join('')}</div>`;
   }
   $('qKind').addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (b) { call.kind = b.dataset.q; drawCall(); } });
+  $('qFind').addEventListener('input', drawCall);
+  $('qList').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.z) { call.zone = b.dataset.z; call.district = b.dataset.zd; }
+    if (b.dataset.zopen) call.district = b.dataset.zopen;
+    if (b.dataset.zback !== undefined) call.district = null;
+    if (b.dataset.zclear !== undefined) { call.zone = null; $('qFind').value = ''; }
+    drawCall();
+    if (b.dataset.zclear !== undefined) $('qFind').focus();
+  });
   $('vCall').addEventListener('submit', async e => {
     e.preventDefault();
-    const body = await post({ action: 'call', kind: call.kind, code: $('qZone').value, note: $('qNote').value });
+    if (!call.zone) { $('qDone').textContent = 'Выберите зону'; $('qDone').hidden = false; return $('qFind').focus(); }
+    const body = await post({ action: 'call', kind: call.kind, code: call.zone, note: $('qNote').value });
     if (!body) return;
     $('qDone').textContent = body.error || 'Заявка в списке, теперь отправьте бригаду';
     $('qDone').hidden = false;
@@ -763,12 +838,172 @@
     const b = e.target.closest('button[data-v]');
     if (!b) return;
     document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-    $('vList').hidden = b.dataset.v !== 'list'; $('vCrews').hidden = b.dataset.v !== 'crews';
+    $('vList').hidden = b.dataset.v !== 'list'; $('vCrews').hidden = b.dataset.v !== 'crews'; $('vInsp').hidden = b.dataset.v !== 'insp';
+    document.body.classList.toggle('wide', b.dataset.v === 'insp');
+    if (b.dataset.v === 'insp') loadInspections();
     $('vNotice').hidden = $('vNotices').hidden = b.dataset.v !== 'notice';
     if (b.dataset.v === 'crews') { loadCrews(); loadMeters(); }
   });
 
-  function start() { $('login').hidden = true; $('desk').hidden = false; loadCrews(); load(); $('nText').value = TEMPLATES[notice.kind]; loadZones(); }
+  // Case 3: field inspections. The training set ships with the case; the dispatcher reads it as a list,
+  // a table or a map, asks the specialist for what a draft lacks and turns a fault into a job for a crew.
+  const ISTATE = { ok: ['Исправен', 'var(--water)'], service: ['Требует обслуживания', 'var(--weak)'], repair: ['Требует ремонта', 'var(--dry)'] };
+  const IVIEWS = { list: 'Список', table: 'Таблица', map: 'Карта' };
+  const IFILTERS = { all: 'Все', red: 'Красный список', repair: 'Требуют ремонта', service: 'Требуют обслуживания', draft: 'Черновики' };
+  // objects this close to a complaint's zone show up on its card with their last inspection
+  const NEAR_OBJECT_M = 1200;
+  const insp = { objects: [], rows: [], view: 'list', filter: 'all', map: null, said: {} };
+  const isFault = r => r.state === 'service' || r.state === 'repair';
+  const isRed = r => Boolean(isFault(r) && r.near);
+  const dmy = d => d ? d.split('-').reverse().join('.') : '';
+  const coords = r => r.lat != null && r.lng != null ? `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}` : '';
+  const absUrl = u => u ? new URL(u, location.href).href : '';
+  const metresTo = (aLat, aLng, bLat, bLng) => Math.hypot((aLng - bLng) * 87000, (aLat - bLat) * 111000);
+
+  async function loadInspections() {
+    const res = await fetch(OPS + '?inspections').catch(() => null);
+    if (!res?.ok) { $('iTitle').textContent = 'Осмотры не загрузились, нет связи'; return; }
+    ({ objects: insp.objects, inspections: insp.rows } = await res.json());
+    drawInspections();
+    lastDrawn = ''; load();
+  }
+
+  const shown = () => insp.rows.filter(r => insp.filter === 'all' || (insp.filter === 'draft' ? r.missing.length : insp.filter === 'red' ? isRed(r) : r.state === insp.filter))
+    // the red list goes first: a fault next to a school, a hospital or a kindergarten
+    .sort((a, b) => isRed(b) - isRed(a) || (b.state === 'repair') - (a.state === 'repair'));
+
+  function drawInspections() {
+    const rows = insp.rows, drafts = rows.filter(r => r.missing.length).length, count = k => rows.filter(r => r.state === k).length;
+    $('iTitle').textContent = `${rows.length} ${plural(rows.length, 'осмотр', 'осмотра', 'осмотров')}: ${rows.length - drafts} ${plural(rows.length - drafts, 'полный', 'полных', 'полных')}, ${drafts} ${plural(drafts, 'черновик', 'черновика', 'черновиков')}`;
+    $('iSub').textContent = `Исправны ${count('ok')}, требуют обслуживания ${count('service')}, требуют ремонта ${count('repair')}. Учебный набор кейса: объекты и записи вымышлены.`;
+    $('iView').innerHTML = Object.entries(IVIEWS).map(([k, t]) => chip(t, k === insp.view, `data-iv="${k}"`)).join('');
+    $('iFilter').innerHTML = Object.entries(IFILTERS).map(([k, t]) => chip(t, k === insp.filter, `data-if="${k}"`)).join('');
+    const list = shown();
+    if (insp.view === 'map') return drawInspMap(list);
+    $('iBody').innerHTML = !list.length ? '<p class="empty">Под этот фильтр осмотров нет</p>' : insp.view === 'table' ? inspTable(list) : `<ul>${list.map(inspItem).join('')}</ul>`;
+  }
+
+  function inspItem(r) {
+    const [label, color] = ISTATE[r.state] || ['Состояние не указано', 'var(--ink3)'];
+    const who = [dmy(r.inspected_on) || 'без даты', r.inspector || 'специалист не указан', coords(r) || 'нет координат'].join(' · ');
+    const here = r.lat != null ? r : { lat: r.object_lat, lng: r.object_lng };
+    const gaps = r.missing.length ? `<p class="far">Черновик, не хватает: ${esc(r.missing.join(', '))}${r.asked_at ? `. Запросили в ${hhmm(r.asked_at)}` : ''}</p>` : '';
+    const acts = [
+      r.missing.length && `<button class="quiet" data-iask="${r.id}">${r.in_bot ? 'Запросить в боте' : 'Отметить запрос'}: ${esc(r.missing.join(', '))}</button>`,
+      r.missing.length && `<button class="quiet" data-ifill="${r.id}">Дополнить в форме</button>`,
+      isFault(r) && !r.incident_id && `<button data-ijob="${r.id}">Заявка бригаде</button>`,
+    ].filter(Boolean);
+    return `<li><div class="what"><i style="background:${color}"></i><span><b>${esc(r.object_code)}</b> · ${esc(r.kind)}</span><small>${label}</small></div>
+      <p class="meta">${esc(r.address)}${r.near ? ` · <span class="red">рядом ${esc(r.near)}</span>` : ''}<br>${esc(who)}</p>
+      ${r.note ? `<p class="said">${esc(r.note)}</p>` : ''}${gaps}
+      ${r.incident_id ? `<p class="done">Заявка № ${r.incident_id} во вкладке «Заявки», оттуда уходит бригаде</p>` : ''}
+      <details><summary>${r.photo ? 'Фото и место' : 'Место на карте'}</summary>
+        ${r.photo ? `<a href="${esc(r.photo)}" target="_blank"><img class="big" src="${esc(r.photo)}" alt="Объект ${esc(r.object_code)}, ${esc(r.kind)}" loading="lazy"></a>` : '<p class="meta">Фото нет</p>'}
+        ${here.lat != null ? `<a class="spot" href="https://www.openstreetmap.org/?mlat=${here.lat}&mlon=${here.lng}#map=18/${here.lat}/${here.lng}" target="_blank" rel="noopener">${tiles(here.lat, here.lng)}<i></i></a>
+          ${r.lat == null ? '<p class="meta">Точка из справочника объектов: специалист координаты не записал</p>' : ''}` : ''}
+      </details>
+      ${acts.length ? `<div class="acts${acts.length === 1 ? ' one' : ''}">${acts.join('')}</div>` : ''}
+      ${insp.said[r.id] ? `<p class="done">${esc(insp.said[r.id])}</p>` : ''}</li>`;
+  }
+
+  const ICOLS = ['Объект', 'Тип', 'Адрес', 'Рядом', 'Дата', 'Специалист', 'Координаты', 'Состояние', 'Замечание', 'Фото', 'Не хватает', 'Заявка'];
+  const icells = r => [r.object_code, r.kind, r.address, r.near || '', dmy(r.inspected_on), r.inspector || '', coords(r), ISTATE[r.state]?.[0] || '',
+    r.note || '', absUrl(r.photo), r.missing.join(', '), r.incident_id ? `№ ${r.incident_id}` : ''];
+  function inspTable(list) {
+    return `<div class="scroll"><table><thead><tr>${ICOLS.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${list.map(r => {
+      const c = icells(r);
+      c[9] = r.photo ? `<a href="${esc(r.photo)}" target="_blank">открыть</a>` : '';
+      return `<tr>${c.map((v, i) => `<td${i === 10 && v ? ' class="gap"' : ''}>${i === 9 ? v : esc(v)}</td>`).join('')}</tr>`;
+    }).join('')}</tbody></table></div>`;
+  }
+
+  // MapLibre loads only when the map view is opened
+  function drawInspMap(list) {
+    $('iBody').innerHTML = '<div id="iMap"></div>';
+    const draw = () => {
+      insp.map?.remove();
+      const pts = list.map(r => ({ r, lat: r.lat ?? r.object_lat, lng: r.lng ?? r.object_lng })).filter(p => p.lat != null);
+      const map = insp.map = new maplibregl.Map({ container: 'iMap', attributionControl: { compact: true },
+        style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] } });
+      const bounds = new maplibregl.LngLatBounds();
+      for (const { r, lat, lng } of pts) {
+        bounds.extend([lng, lat]);
+        const dot = Object.assign(document.createElement('button'), { title: `${r.object_code} · ${r.kind}` });
+        dot.style.cssText = `width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(15,28,31,.4);cursor:pointer;background:${ISTATE[r.state]?.[1] || 'var(--ink3)'}`;
+        new maplibregl.Marker({ element: dot }).setLngLat([lng, lat]).setPopup(new maplibregl.Popup({ offset: 12, maxWidth: '260px' }).setHTML(
+          `<b>${esc(r.object_code)} · ${esc(r.kind)}</b><br>${ISTATE[r.state]?.[0] || 'состояние не указано'}<br>${esc(r.address)}${r.note ? `<br>${esc(r.note)}` : ''}${r.missing.length ? `<br>Не хватает: ${esc(r.missing.join(', '))}` : ''}${r.photo ? `<img src="${esc(r.photo)}" alt="" style="display:block;width:100%;margin-top:6px;border-radius:4px">` : ''}`)).addTo(map);
+      }
+      if (pts.length) map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 0 });
+    };
+    if (window.maplibregl) return draw();
+    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css' });
+    const js = Object.assign(document.createElement('script'), { src: 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js', onload: draw });
+    document.head.append(css, js);
+  }
+
+  function download(name, type, text) {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+    a.click(); URL.revokeObjectURL(a.href);
+  }
+  const today = () => new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+  const EXPORTS = {
+    // Excel in Russian locale splits on semicolons; the BOM makes it read UTF-8
+    csv: () => download(`osmotry-${today()}.csv`, 'text/csv', '﻿' + [ICOLS, ...shown().map(icells)].map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n')),
+    geojson: () => download(`osmotry-${today()}.geojson`, 'application/geo+json', JSON.stringify({ type: 'FeatureCollection', features: shown().filter(r => (r.lat ?? r.object_lat) != null).map(r => ({
+      type: 'Feature', geometry: { type: 'Point', coordinates: [r.lng ?? r.object_lng, r.lat ?? r.object_lat] },
+      properties: { object: r.object_code, kind: r.kind, address: r.address, date: r.inspected_on, inspector: r.inspector, state: r.state, note: r.note,
+        photo: absUrl(r.photo), missing: r.missing, coords_from: r.lat != null ? 'осмотр' : 'справочник' } })) }, null, 1)),
+    report: () => {
+      const list = shown(), w = window.open('', '_blank');
+      const faults = list.filter(isFault);
+      w.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Отчёт по осмотрам ${dmy(today())}</title><style>
+        body{font:13px/1.4 "Golos Text",sans-serif;color:#0F1C1F;margin:24px}h1{font-size:20px;font-weight:500}h2{font-size:15px;font-weight:600;margin-top:20px}
+        table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #ccd;padding:4px 6px;text-align:left;vertical-align:top}th{font-weight:500}
+        .f{display:grid;grid-template-columns:200px 1fr;gap:12px;margin-top:12px;break-inside:avoid}.f img{width:200px;border-radius:4px}.g{color:#9a6200}</style></head><body>
+        <h1>Отчёт по осмотрам объектов, ${dmy(today())}</h1>
+        <p>${$('iTitle').textContent}. ${$('iSub').textContent}</p>
+        <h2>Все записи</h2><table><tr>${ICOLS.slice(0, 11).map(c => `<th>${c}</th>`).join('')}</tr>${list.map(r => `<tr>${icells(r).slice(0, 11).map((v, i) => `<td${i === 10 && v ? ' class="g"' : ''}>${i === 9 ? (v ? 'есть' : '') : esc(v)}</td>`).join('')}</tr>`).join('')}</table>
+        <h2>Неисправности</h2>${faults.map(r => `<div class="f">${r.photo ? `<img src="${esc(absUrl(r.photo))}" alt="">` : '<div>Фото нет</div>'}<div><b>${esc(r.object_code)} · ${esc(r.kind)}</b>, ${esc(r.address)}${r.near ? `, рядом ${esc(r.near)}` : ''}<br>
+          ${ISTATE[r.state][0]} · ${dmy(r.inspected_on)} · ${esc(r.inspector || 'специалист не указан')}<br>${esc(r.note || '')}${r.missing.length ? `<br><span class="g">Не хватает: ${esc(r.missing.join(', '))}</span>` : ''}</div></div>`).join('') || '<p>Нет</p>'}
+        <script>onload = () => print()<\/script></body></html>`);
+      w.document.close();
+    },
+  };
+
+  $('vInsp').addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.iv) { insp.view = b.dataset.iv; return drawInspections(); }
+    if (b.dataset.if) { insp.filter = b.dataset.if; return drawInspections(); }
+    if (b.dataset.x) return EXPORTS[b.dataset.x]();
+    if (b.dataset.ifill) return location.assign(`inspect.html?id=${b.dataset.ifill}`);
+    const id = +(b.dataset.iask || b.dataset.ijob);
+    if (!id) return;
+    b.disabled = true;
+    const body = await post({ action: b.dataset.iask ? 'inspect_ask' : 'inspect_job', id });
+    if (!body) return;
+    insp.said[id] = body.error || (b.dataset.iask ? (body.sent ? 'Специалист получил запрос в боте с кнопкой «Дополнить»' : 'Запрос отмечен. Этот осмотр внесён не из бота, специалисту нужно сказать лично')
+      : `Заявка № ${body.incident} появилась во вкладке «Заявки»: отправьте туда бригаду`);
+    loadInspections();
+  });
+
+  // a complaint near inspected objects: what the last inspection of each said, and a crew can be sent to look again
+  function nearObjects(r) {
+    if (r.state === 'fixed' || r.lat == null || !insp.objects.length) return '';
+    const near = insp.objects.map(o => ({ o, m: metresTo(r.lat, r.lng, o.lat, o.lng) })).filter(x => x.m <= NEAR_OBJECT_M).sort((a, b) => a.m - b.m).slice(0, 3);
+    if (!near.length) return '';
+    const ready = crews.filter(c => c.lead);
+    return `<div class="near">Рядом по осмотрам:${near.map(({ o, m }) => {
+      const last = insp.rows.find(x => x.object_code === o.code);
+      const said = last ? `${ISTATE[last.state]?.[0].toLowerCase() || 'состояние не записано'}, осмотр ${dmy(last.inspected_on)}` : 'ещё не осматривали';
+      return `<br><b>${esc(o.code)} · ${esc(o.kind)}</b>, ${Math.round(m / 10) * 10} м: ${said}${ready.length ? `<div class="chips">${ready.map(c =>
+        `<button type="button" data-iorder="${esc(o.code)}" data-crew="${esc(c.id)}">Осмотреть: ${esc(c.id)}</button>`).join('')}</div>` : ''}`;
+    }).join('')}${done['o' + r.id] ? `<p class="done">${esc(done['o' + r.id])}</p>` : ''}</div>`;
+  }
+
+  function start() { $('login').hidden = true; $('desk').hidden = false; loadCrews(); load(); loadInspections(); $('nText').value = TEMPLATES[notice.kind]; loadZones();
+    if (location.hash === '#inspections') document.querySelector('.tabs [data-v="insp"]').click();
+  }
   if (pin) start();
   setInterval(() => { if (pin && !document.hidden) load(); }, POLL_MS);
 </script>

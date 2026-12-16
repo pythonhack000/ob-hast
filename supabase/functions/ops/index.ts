@@ -2,6 +2,7 @@
 // send a crew, accept or return its work, close, announce, file a call, take a meter reading.
 import { ASK_WATER, db, log, must, notify, publicUrl, subscribersOf, tg } from "../_shared/work.ts";
 import { tellCrew } from "../_shared/crew.ts";
+import { askToFill, INSPECT } from "../_shared/inspect.ts";
 
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const PIN = Deno.env.get("OPERATOR_PIN")!;
@@ -195,6 +196,91 @@ async function junk(reportId: number) {
   return gone.length ? json({ report: reportId }) : json({ error: "Такой жалобы нет" }, 404);
 }
 
+// Case 3, field inspections. Pictures of the training set ship with the site; the rest live in the bucket.
+const photoUrl = (path: string | null) => path && (path.startsWith("inspect/") ? path : publicUrl(path));
+const STATES = ["ok", "service", "repair"];
+const MAX_PHOTO_BYTES = 3_000_000;
+const langOfChat = async (chat: number) =>
+  (await must<{ lang: string } | null>(db.from("subscribers").select("lang").eq("chat_id", chat).maybeSingle()))?.lang === "tg" ? "tg" : "ru";
+
+async function inspections() {
+  const [objects, rows] = await Promise.all([
+    must<Record<string, unknown>[]>(db.from("objects").select("*").order("code")),
+    must<Record<string, any>[]>(db.from("inspection_list").select("*").order("inspected_on", { ascending: false, nullsFirst: false }).order("id", { ascending: false })),
+  ]);
+  return json({ objects, inspections: rows.map(({ inspector_chat, ...r }) => ({ ...r, photo: photoUrl(r.photo), in_bot: Boolean(inspector_chat) })) });
+}
+
+// the web form: a new record, or more fields for a draft; whatever is missing stays listed on the record
+async function saveInspection(body: Record<string, any>) {
+  const object = String(body.object ?? "");
+  if (!(await must<{ code: string } | null>(db.from("objects").select("code").eq("code", object).maybeSingle()))) return json({ error: "Выберите объект из справочника" }, 400);
+  const num = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max) || null;
+  const change: Record<string, unknown> = {
+    object_code: object, inspected_on: /^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "") ? body.date : null,
+    inspector: text(body.inspector, 80), lat: num(body.lat), lng: num(body.lng),
+    state: STATES.includes(body.state) ? body.state : null, note: text(body.note, 2000), updated_at: new Date().toISOString(),
+  };
+  const photo = /^data:image\/jpeg;base64,(.+)$/.exec(String(body.photo ?? ""))?.[1];
+  if (photo) {
+    const bytes = Uint8Array.from(atob(photo), (c) => c.charCodeAt(0));
+    if (bytes.length > MAX_PHOTO_BYTES) return json({ error: "Фото больше 3 МБ" }, 400);
+    const path = `inspections/${Date.now()}.jpg`;
+    const { error } = await db.storage.from("work").upload(path, bytes, { contentType: "image/jpeg" });
+    if (error) throw new Error("upload " + error.message);
+    change.photo = path;
+  }
+  const id = Number(body.id);
+  const saved = Number.isInteger(id) && id > 0
+    ? await must<{ id: number }[]>(db.from("inspections").update(change).eq("id", id).select("id"))
+    : [await must<{ id: number }>(db.from("inspections").insert({ ...change, source: "web" }).select("id").single())];
+  if (!saved.length) return json({ error: "Такого осмотра нет" }, 404);
+  const row = await must<{ id: number; missing: string[] }>(db.from("inspection_list").select("id, missing").eq("id", saved[0].id).single());
+  return json(row);
+}
+
+// the dispatcher asks the specialist for what a draft lacks; a record from the bot gets a button to fill it in
+async function askInspector(id: number) {
+  const r = await must<Record<string, any> | null>(db.from("inspection_list").select("*").eq("id", id).maybeSingle());
+  if (!r) return json({ error: "Такого осмотра нет" }, 404);
+  if (!r.missing.length) return json({ error: "В осмотре всё заполнено" }, 400);
+  await must(db.from("inspections").update({ asked_at: new Date().toISOString() }).eq("id", id));
+  if (r.inspector_chat) await askToFill(r.inspector_chat, await langOfChat(r.inspector_chat), r as never);
+  return json({ id, sent: Boolean(r.inspector_chat) });
+}
+
+// a fault found on inspection becomes a job on the dispatcher's list, in the zone nearest to the object
+async function jobFromInspection(id: number) {
+  const r = await must<Record<string, any> | null>(db.from("inspection_list").select("*").eq("id", id).maybeSingle());
+  if (!r) return json({ error: "Такого осмотра нет" }, 404);
+  if (r.incident_id) return json({ error: "Заявка по этому осмотру уже есть" }, 409);
+  const lat = r.lat ?? r.object_lat, lng = r.lng ?? r.object_lng;
+  const zones = await must<{ id: number; lat: number; lng: number }[]>(db.from("systems").select("id, lat, lng").eq("kind", "city_zone"));
+  const zone = zones.reduce((a, b) => (Math.hypot(a.lat - lat, a.lng - lng) < Math.hypot(b.lat - lat, b.lng - lng) ? a : b));
+  const STATE_RU: Record<string, string> = { service: "требует обслуживания", repair: "требует ремонта" };
+  const filed = await must<{ incident: number }>(db.rpc("file_report", {
+    p_system: zone.id, p_kind: "other", p_reporter: `inspection:${id}`, p_lat: lat, p_lng: lng, p_photo: null, p_source: "operator",
+    p_note: `Осмотр объекта ${r.object_code} (${r.kind}, ${r.address}): ${STATE_RU[r.state] ?? "состояние не указано"}. ${r.note ?? ""}`.trim(),
+  }));
+  await must(db.from("inspections").update({ incident_id: filed.incident }).eq("id", id));
+  return json({ id, incident: filed.incident });
+}
+
+// the dispatcher sends a crew to inspect an object, for example one next to residents' complaints
+async function orderInspection(code: string, crewId: string) {
+  const o = await must<{ code: string; kind: string; address: string } | null>(db.from("objects").select("code, kind, address").eq("code", code).maybeSingle());
+  if (!o) return json({ error: "Нет такого объекта" }, 404);
+  const people = await must<{ chat_id: number }[]>(db.from("crew_members").select("chat_id").eq("crew_id", crewId));
+  if (!people.length) return json({ error: `В ${crewId} никого нет в боте` }, 400);
+  for (const p of people) {
+    const lang = await langOfChat(p.chat_id);
+    const text = lang === "tg" ? `Диспетчер хоҳиш мекунад, ки иншоотро муоина кунед: ${o.code}, ${o.kind}, ${o.address}.` : `Диспетчер просит осмотреть объект ${o.code}: ${o.kind}, ${o.address}.`;
+    await tg("sendMessage", { chat_id: p.chat_id, text, reply_markup: { inline_keyboard: [[{ text: INSPECT[lang].inspect, callback_data: `o:${o.code}` }]] } });
+  }
+  return json({ object: code, crew: crewId, sent: people.length });
+}
+
 // a resident phoned instead of using the bot; the dispatcher files it by hand
 async function call(body: Record<string, unknown>) {
   const kind = String(body.kind ?? "");
@@ -360,6 +446,7 @@ Deno.serve(async (req) => {
     if (req.method === "GET" && url.searchParams.has("meters")) {
       return json(await must(db.from("meters").select("id, name, zones, lat, lng, normal_bar, bar, read_at").order("id")));
     }
+    if (req.method === "GET" && url.searchParams.has("inspections")) return await inspections();
     if (req.method === "GET" && url.searchParams.has("crews")) {
       if (!operator) return await deny();
       const crews = await must<{ id: string; name: string; invite_code: string; crew_members: { chat_id: number; name: string; role: string }[] }[]>(
@@ -398,6 +485,10 @@ Deno.serve(async (req) => {
     if (body?.action === "crew_lead" && Number.isInteger(body.member)) return await makeLead(String(body.crew ?? ""), body.member);
     if (body?.action === "shut" && Number.isInteger(body.id)) return await shut(body.id);
     if (body?.action === "junk" && Number.isInteger(body.report)) return await junk(body.report);
+    if (body?.action === "inspect") return await saveInspection(body);
+    if (body?.action === "inspect_ask" && Number.isInteger(body.id)) return await askInspector(body.id);
+    if (body?.action === "inspect_job" && Number.isInteger(body.id)) return await jobFromInspection(body.id);
+    if (body?.action === "inspect_order") return await orderInspection(String(body.object ?? ""), String(body.crew ?? ""));
     if (body?.action === "call") return await call(body);
     if (body?.action === "reply") return await reply(body);
     const id = Number(body?.id), action = body?.action as Action;
