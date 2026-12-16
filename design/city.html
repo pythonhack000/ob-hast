@@ -247,7 +247,10 @@
 </div>
 <script>
   // the intro shows at once and says what is loading; on a slow connection the map takes a while
-  document.getElementById('intro').classList.add('on');
+  // reading the style first makes the browser start the intro transitions instead of jumping to the end
+  const intro = document.getElementById('intro');
+  getComputedStyle(intro.querySelector('.line')).transform;
+  intro.classList.add('on');
   setTimeout(() => { const w = document.querySelector('#wait span'); if (w) w.textContent = 'Интернет медленный: карта со всеми трубами весит 3 МБ, ещё немного'; }, 8000);
 </script>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
