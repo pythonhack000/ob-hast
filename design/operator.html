@@ -161,6 +161,8 @@
   .pcard .pstate i { width: 10px; height: 10px; border-radius: 50%; }
   .pcard .red { color: var(--dry); font-weight: 500; }
   .pcard .now { margin-top: 8px; font-weight: 600; }
+  .chips.crews button { display: block; text-align: left; }
+  .chips.crews small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink2); font-weight: 400; }
   .pcard .acts { margin-top: 8px; }
   .pcard .acts button { width: 100%; height: 40px; }
   .pcard .chips { margin-top: 8px; }
@@ -354,14 +356,20 @@
       review: `${who} закончила в ${hhmm(r.done_at)}, ждёт приёмки`, fixed: `закрыта в ${hhmm(r.fixed_at)}` }[r.state] || r.state;
   }
 
-  function picker(key) {
-    if (ui.pick !== key) return '';
+  // one button per crew with its people on it, so the dispatcher picks who goes, not just a number
+  function crewButtons(attrs) {
     const ready = crews.filter(c => c.lead), idle = crews.filter(c => !c.lead).map(c => c.id);
-    return `<div class="chips pick">${ready.map(c => {
+    const empty = crews.length ? 'Ни у одной бригады нет бригадира в боте: ссылки во вкладке «Бригады»' : 'Бригад нет: создайте во вкладке «Бригады»';
+    return `<div class="chips pick crews">${ready.map(c => {
       const busy = c.jobs.length ? `${c.jobs.length} ${plural(c.jobs.length, 'наряд', 'наряда', 'нарядов')}` : 'свободна';
-      return `<button type="button" data-send="${esc(key)}" data-crew="${esc(c.id)}"><b>${esc(c.id)}</b> ${esc(c.lead.split(' ')[0])}, ${busy}</button>`;
-    }).join('') || '<span class="meta">Ни у одной бригады нет бригадира в боте: ссылки во вкладке «Бригады»</span>'}</div>
+      const people = [`${c.lead}, бригадир`, ...c.workers.map(w => w.name)].join(', ');
+      return `<button type="button" ${attrs} data-crew="${esc(c.id)}"><b>${esc(c.id)}</b> · ${busy}<small>${esc(people)}</small></button>`;
+    }).join('') || `<span class="meta">${empty}</span>`}</div>
     ${idle.length && ready.length ? `<p class="meta">${esc(idle.join(', '))}: бригадир ещё не открыл ссылку</p>` : ''}`;
+  }
+
+  function picker(key) {
+    return ui.pick === key ? crewButtons(`data-send="${esc(key)}"`) : '';
   }
 
   function entry(w) {
@@ -992,8 +1000,7 @@
   function inspActions(o, r) {
     const [, button] = nextStep(r);
     return `${button ? `<div class="acts one">${button}</div>` : ''}
-      ${insp.pick === r?.id ? `<div class="chips">${crews.filter(c => c.lead).map(c => `<button type="button" data-ijob="${r.id}" data-crew="${esc(c.id)}"><b>${esc(c.id)}</b> ${esc(c.lead.split(' ')[0])}, ${c.jobs.length ? `${c.jobs.length} ${plural(c.jobs.length, 'наряд', 'наряда', 'нарядов')}` : 'свободна'}</button>`).join('')}
-        <button type="button" data-ijob="${r.id}">Без бригады, в «Заявки»</button></div>` : ''}
+      ${insp.pick === r?.id ? `${crewButtons(`data-ijob="${r.id}"`)}<div class="chips"><button type="button" data-ijob="${r.id}">Без бригады, в «Заявки»</button></div>` : ''}
       ${insp.said[o.code] ? `<p class="done">${esc(insp.said[o.code])}</p>` : ''}`;
   }
 
