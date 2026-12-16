@@ -95,10 +95,17 @@
   ol.log time { color: var(--ink3); }
   ol.log img { display: block; margin-top: 4px; width: 120px; height: 90px; object-fit: cover; border-radius: 4px; }
   ol.sent { list-style: none; padding: 0; }
-  ol.sent li { padding: 8px 0 12px; border-top: 1px solid var(--line); }
+  ol.sent li { border-top: 1px solid var(--line); }
+  ol.sent summary { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; cursor: pointer; list-style: none; }
+  ol.sent summary::-webkit-details-marker { display: none; }
+  ol.sent summary span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  ol.sent details[open] summary span { white-space: normal; }
+  ol.sent summary img { width: 36px; height: 36px; margin: 0; object-fit: cover; border-radius: 4px; }
+  ol.sent details[open] summary img, ol.sent details[open] summary + .said { display: none; }
+  ol.sent details[open] { padding-bottom: 12px; }
   ol.sent time { color: var(--ink3); }
   ol.sent .said { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-  ol.sent img { display: block; margin-top: 8px; width: 100%; max-height: 360px; object-fit: cover; border-radius: 4px; }
+  ol.sent img.big { display: block; margin-top: 8px; width: 100%; max-height: 360px; object-fit: cover; border-radius: 4px; }
   ol.sent audio { display: block; margin-top: 8px; width: 100%; height: 36px; }
   ol.sent .spot { position: relative; display: block; margin-top: 8px; height: 180px; overflow: hidden; border-radius: 4px; background: var(--line); }
   ol.sent .spot img { position: absolute; width: 256px; height: 256px; max-height: none; margin: 0; border-radius: 0; object-fit: fill; }
@@ -290,7 +297,7 @@
       ${r.state === 'on_site' && r.return_note ? `<p class="far">Вернули бригаде: ${esc(r.return_note)}</p>` : ''}
       ${pair.some(Boolean) ? `<div class="pair">${pair.map((w, i) => `<figure>${w ? `<a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} работ"></a>` : '<span>нет фото</span>'}<figcaption>${i ? 'после' : 'до'}${w ? ', ' + hhmm(w.at) : ''}</figcaption></figure>`).join('')}</div>` : ''}
       ${votes ? `<p>Жители после приёмки: ${r.confirmed_yes} «вода есть», ${r.confirmed_no} «воды нет»</p>` : ''}
-      ${r.work.length ? `<details ${r.state === 'review' ? 'open' : ''}><summary>Ход работ, ${r.work.length} ${plural(r.work.length, 'запись', 'записи', 'записей')}</summary><ol class="log">${r.work.map(entry).join('')}</ol></details>` : ''}
+      ${r.work.length ? `<details data-open="w${r.id}" ${r.state === 'review' ? 'open' : ''}><summary>Ход работ, ${r.work.length} ${plural(r.work.length, 'запись', 'записи', 'записей')}</summary><ol class="log">${r.work.map(entry).join('')}</ol></details>` : ''}
     </div>`;
   }
 
@@ -311,12 +318,16 @@
     if (!items.length) return '';
     const spot = e => e.lat == null ? '' : `<a class="spot" href="https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=18/${e.lat}/${e.lng}" target="_blank" rel="noopener"
       aria-label="Точка жителя на карте">${tiles(e.lat, e.lng)}<i></i></a>`;
-    return `<div class="work"><ol class="sent">${items.map(e => `<li><p><time>${hhmm(e.at)}</time> <b>${e.source === 'operator' ? 'Звонок' : 'Житель написал'}</b></p>
-      <p class="said">${e.note ? esc(e.note) : e.voice ? 'голосовое сообщение' : 'без комментария'}</p>
+    // one line each; the full text, the photo and the spot open on a click
+    return `<div class="work"><ol class="sent">${items.map((e, n) => `<li><details data-open="e${r.id}-${n}"><summary>
+        <time>${hhmm(e.at)}</time><span><b>${e.source === 'operator' ? 'Звонок' : 'Житель'}:</b> ${e.note ? esc(e.note) : e.voice ? 'голосовое' : 'без комментария'}</span>
+        ${e.photo ? `<img src="${esc(e.photo)}" alt="" loading="lazy">` : ''}</summary>
+      ${e.note ? `<p class="said">${esc(e.note)}</p>` : ''}
       ${e.voice ? `<audio controls preload="none" src="${esc(e.voice)}"></audio>` : ''}
-      ${e.photo ? `<a href="${esc(e.photo)}" target="_blank"><img src="${esc(e.photo)}" alt="Фото жителя, ${hhmm(e.at)}" loading="lazy"></a>` : ''}
-      ${spot(e)}</li>`).join('')}</ol></div>`;
+      ${e.photo ? `<a href="${esc(e.photo)}" target="_blank"><img class="big" src="${esc(e.photo)}" alt="Фото жителя, ${hhmm(e.at)}" loading="lazy"></a>` : ''}
+      ${spot(e)}</details></li>`).join('')}</ol></div>`;
   }
+
 
   // one answer to everyone who complained about these incidents; the bot writes it to each of them
   function answer(key, people) {
@@ -345,7 +356,7 @@
     const sig = JSON.stringify([rows, ui, crews, done]);
     // redrawing would stop a voice message that is playing and reset open details
     if (sig === lastDrawn || [...document.querySelectorAll('#list audio')].some(a => !a.paused)) return;
-    const openDetails = new Set([...document.querySelectorAll('#list details[open]')].map(d => d.closest('li').dataset.k));
+    const openDetails = [...document.querySelectorAll('#list details[open][data-open]')].map(d => d.dataset.open);
     lastDrawn = sig;
     const open = rows.filter(r => r.state !== 'fixed');
     const people = open.reduce((s, r) => s + r.reporters, 0), review = open.filter(r => r.state === 'review').length;
@@ -374,7 +385,7 @@
         <p class="meta">${r.reporters ? `${r.reporters} ${plural(r.reporters, 'жалоба', 'жалобы', 'жалоб')} с ${hhmm(r.opened_at)}` : `с ${hhmm(r.opened_at)}`}${from.length ? ', ' + from.join(', ') : ''} · в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')} · ${r.households} квартир</p>
         ${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
     }).join('');
-    openDetails.forEach(k => $('list').querySelector(`li[data-k="${k}"] details`)?.setAttribute('open', ''));
+    openDetails.forEach(k => $('list').querySelector(`details[data-open="${k}"]`)?.setAttribute('open', ''));
   }
 
   async function post(body) {
