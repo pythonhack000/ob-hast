@@ -1,7 +1,7 @@
 // Telegram webhook for residents: pick a language and a place once, then report water problems with one tap.
 import { isAny, kindOf, Lang, LANG_NAMES, LANGS, PICK_LANG, T } from "./texts.ts";
 import { db, hhmm, keepFile, log, must, tg } from "../_shared/work.ts";
-import { join, leave, memberOf, onCrewCallback, onCrewMessage, tellCrew } from "../_shared/crew.ts";
+import { join, leave, memberOf, onCrewCallback, onCrewMessage, showJob, tellCrew } from "../_shared/crew.ts";
 import { onInspectCallback } from "../_shared/inspect.ts";
 
 const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET")!;
@@ -214,13 +214,13 @@ async function onCallback(cb: Record<string, any>) {
     await setDraft(chat, "comment", { ...sub.draft, kind: value as PhotoKind });
     return askComment(chat, lang);
   }
-  if (["c", "z", "e", "r", "n"].includes(type)) {
+  if (["a", "c", "z", "e", "r", "n"].includes(type)) {
     const member = await memberOf(chat);
     if (member) return onCrewCallback(member, lang, type, value);
   }
-  if (["o", "q", "f"].includes(type)) {
+  if (["o", "q", "f", "x"].includes(type)) {
     const member = await memberOf(chat);
-    if (member) return onInspectCallback(member, lang, type, value);
+    if (member) return onInspectCallback(member, lang, type, value, () => showJob(member, lang));
   }
   if (type === "d") return listZones(chat, value, lang);
   if (type === "s") {

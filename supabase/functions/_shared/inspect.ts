@@ -1,118 +1,144 @@
-// Field inspection in the bot (case 3): a crew member picks an object, then sends its point, state,
-// remark and photo in any order and saves. An incomplete record is kept as a draft that lists what is missing.
+// Field inspection in the bot (case 3), one question at a time: object, state, photo, what is wrong
+// (only for a fault), the point. The photo is always asked: a state does not change without one.
+// A record left halfway stays a draft that lists what is missing, and the dispatcher can ask for the rest.
 import { db, keepFile, Lang, must, tg } from "./work.ts";
 import type { Member } from "./crew.ts";
 
 type L = "ru" | "tg";
 export type State = "ok" | "service" | "repair";
 const STATES: State[] = ["ok", "service", "repair"];
-type Row = { id: number; object_code: string; kind: string; address: string; state: State | null; missing: string[] };
+type Step = "state" | "photo" | "note" | "point";
+type Row = {
+  id: number; object_code: string; kind: string; address: string; state: State | null;
+  note: string | null; photo: string | null; lat: number | null; missing: string[];
+};
 
 const T = {
   ru: {
-    inspect: "Осмотр объекта", save: "Сохранить", point: "Отправить точку",
+    inspect: "Осмотр объекта", cancel: "Отменить", noPoint: "Без точки", point: "Отправить точку",
     pick: "Какой объект осматриваете?",
-    state: { ok: "Исправен", service: "Требует обслуживания", repair: "Требует ремонта" } as Record<State, string>,
-    start: (o: string) => `Осмотр: ${o}.\n\nОтправьте точку кнопкой внизу, выберите состояние, напишите замечание и пришлите фото, в любом порядке. Всё отправили: «Сохранить».`,
-    got: (what: string, missing: string[]) => `Записали: ${what}.${missing.length ? ` Ещё не хватает: ${missing.join(", ")}.` : " Всё заполнено, нажмите «Сохранить»."}`,
-    left: (missing: string[]) => (missing.length ? `Не хватает: ${missing.join(", ")}.` : "Всё заполнено, нажмите «Сохранить»."),
-    what: { point: "точка", photo: "фото", note: "замечание" } as Record<string, string>,
-    saved: (code: string) => `Осмотр объекта ${code} сохранён, диспетчер его видит.`,
-    draft: (code: string, missing: string[]) => `Осмотр объекта ${code} сохранён черновиком: не хватает ${missing.join(", ")}. Дополнить можно в любой момент, диспетчер видит, чего нет.`,
-    asked: (o: string, missing: string[]) => `Диспетчер просит дополнить осмотр: ${o}. Не хватает: ${missing.join(", ")}.`,
-    fill: "Дополнить", gone: "Этого осмотра уже нет.",
+    state: { ok: "Исправен", service: "Нужно обслуживание", repair: "Нужен ремонт" } as Record<State, string>,
+    ask: {
+      state: (o: string) => `${o}\n\nКакое состояние?`,
+      photo: "Сфотографируйте объект и отправьте фото.",
+      note: "Что не так? Одной фразой.",
+      point: "Отправьте точку, где стоите. С компьютера нельзя: тогда «Без точки».",
+    } as Record<Step, string | ((o: string) => string)>,
+    saved: (o: string, s: string) => `Сохранено: ${o}, ${s}. Диспетчер видит.`,
+    draft: (o: string, missing: string[]) => `Сохранено черновиком: ${o}. Нет: ${missing.join(", ")}.`,
+    asked: (o: string, missing: string[]) => `Диспетчер просит дополнить осмотр ${o}. Нет: ${missing.join(", ")}.`,
+    fill: "Дополнить", cancelled: "Осмотр отменён.", gone: "Этого осмотра уже нет.",
   },
   tg: {
-    inspect: "Муоинаи иншоот", save: "Захира", point: "Фиристодани нуқта",
+    inspect: "Муоинаи иншоот", cancel: "Бекор кардан", noPoint: "Бе нуқта", point: "Фиристодани нуқта",
     pick: "Кадом иншоотро муоина мекунед?",
     state: { ok: "Солим", service: "Хизматрасонӣ лозим", repair: "Таъмир лозим" } as Record<State, string>,
-    start: (o: string) => `Муоина: ${o}.\n\nНуқтаро бо тугмаи поён фиристед, ҳолатро интихоб кунед, эзоҳ нависед ва акс фиристед, бо ҳар тартибе. Ҳамаашро фиристодед: «Захира».`,
-    got: (what: string, missing: string[]) => `Сабт шуд: ${what}.${missing.length ? ` Ҳанӯз намерасад: ${missing.join(", ")}.` : " Ҳама пур шуд, «Захира»-ро пахш кунед."}`,
-    left: (missing: string[]) => (missing.length ? `Намерасад: ${missing.join(", ")}.` : "Ҳама пур шуд, «Захира»-ро пахш кунед."),
-    what: { point: "нуқта", photo: "акс", note: "эзоҳ" } as Record<string, string>,
-    saved: (code: string) => `Муоинаи иншооти ${code} захира шуд, диспетчер онро мебинад.`,
-    draft: (code: string, missing: string[]) => `Муоинаи иншооти ${code} ҳамчун сиёҳнавис захира шуд: ${missing.join(", ")} намерасад. Ҳар вақт илова кардан мумкин, диспетчер мебинад, ки чӣ нест.`,
-    asked: (o: string, missing: string[]) => `Диспетчер хоҳиш мекунад, ки муоинаро пур кунед: ${o}. Намерасад: ${missing.join(", ")}.`,
-    fill: "Пур кардан", gone: "Ин муоина дигар нест.",
+    ask: {
+      state: (o: string) => `${o}\n\nҲолаташ чӣ гуна аст?`,
+      photo: "Иншоотро сурат гиред ва аксро фиристед.",
+      note: "Чӣ хато аст? Бо як ҷумла.",
+      point: "Нуқтаи ҷойи худро фиристед. Аз компютер намешавад: он гоҳ «Бе нуқта».",
+    } as Record<Step, string | ((o: string) => string)>,
+    saved: (o: string, s: string) => `Захира шуд: ${o}, ${s}. Диспетчер мебинад.`,
+    draft: (o: string, missing: string[]) => `Ҳамчун сиёҳнавис захира шуд: ${o}. Нест: ${missing.join(", ")}.`,
+    asked: (o: string, missing: string[]) => `Диспетчер хоҳиш мекунад, ки муоинаи ${o}-ро пур кунед. Нест: ${missing.join(", ")}.`,
+    fill: "Пур кардан", cancelled: "Муоина бекор шуд.", gone: "Ин муоина дигар нест.",
   },
 };
 
 const pick = (lang: Lang): L => (lang === "tg" ? "tg" : "ru");
+const is = (text: string, key: "cancel" | "noPoint") => text === T.ru[key] || text === T.tg[key];
 export const isInspectButton = (text: string) => text === T.ru.inspect || text === T.tg.inspect;
-const isSave = (text: string) => text === T.ru.save || text === T.tg.save;
 const say = (chat: number, text: string, markup?: unknown) => tg("sendMessage", { chat_id: chat, text, reply_markup: markup });
-const collecting = (lang: Lang) => {
-  const t = T[pick(lang)];
-  return { keyboard: [[{ text: t.point, request_location: true }], [t.save]], resize_keyboard: true };
-};
-const stateButtons = (lang: Lang, id: number) =>
-  ({ inline_keyboard: [STATES.map((s) => ({ text: T[pick(lang)].state[s], callback_data: `q:${id}:${s}` }))] });
+const ROW = "id, object_code, kind, address, state, note, photo, lat, missing";
+const record = (id: number) => must<Row | null>(db.from("inspection_list").select(ROW).eq("id", id).maybeSingle());
+const title = (r: Pick<Row, "object_code" | "kind">) => `${r.object_code} ${r.kind}`;
 const setAwaiting = (m: Member, awaiting: string | null) => must(db.from("crew_members").update({ awaiting }).eq("chat_id", m.chat_id));
-const record = (id: number) =>
-  must<Row | null>(db.from("inspection_list").select("id, object_code, kind, address, state, missing").eq("id", id).maybeSingle());
-const title = (r: Pick<Row, "object_code" | "kind" | "address">) => `${r.object_code}, ${r.kind}, ${r.address}`;
-// the bot asks only for what a specialist can add from the field; date and name are filled in for them
-const FIELD = ["координаты", "состояние", "замечание", "фото"];
-const fieldGaps = (r: Row) => r.missing.filter((x) => FIELD.includes(x));
+const update = (id: number, change: Record<string, unknown>) =>
+  must(db.from("inspections").update({ ...change, updated_at: new Date().toISOString() }).eq("id", id));
+
+// the next question for a record: the photo is always asked, what is wrong only for a fault, the point last
+const nextStep = (r: Row): Step | null =>
+  !r.state ? "state" : !r.photo ? "photo" : r.state !== "ok" && !r.note ? "note" : r.lat == null ? "point" : null;
+
+// "insp:<id>:<step>:<n|o>": n marks a record started now, so "Cancel" deletes it; o is a draft reopened to fill in
+async function ask(m: Member, lang: Lang, r: Row, fresh: boolean, done: () => Promise<unknown>) {
+  const t = T[pick(lang)], step = nextStep(r);
+  if (!step) return finish(m, lang, r, done);
+  await setAwaiting(m, `insp:${r.id}:${step}:${fresh ? "n" : "o"}`);
+  if (step === "state") {
+    return say(m.chat_id, (t.ask.state as (o: string) => string)(`${title(r)}\n${r.address}`),
+      { inline_keyboard: [...STATES.map((s) => [{ text: t.state[s], callback_data: `q:${r.id}:${s}` }]), [{ text: t.cancel, callback_data: `x:${r.id}` }]] });
+  }
+  const keyboard = step === "point" ? [[{ text: t.point, request_location: true }], [t.noPoint], [t.cancel]] : [[t.cancel]];
+  return say(m.chat_id, t.ask[step] as string, { keyboard, resize_keyboard: true });
+}
+
+async function finish(m: Member, lang: Lang, r: Row, done: () => Promise<unknown>) {
+  const t = T[pick(lang)];
+  await setAwaiting(m, null);
+  await say(m.chat_id, r.missing.length ? t.draft(title(r), r.missing) : t.saved(title(r), t.state[r.state!].toLowerCase()));
+  return done();
+}
+
+// a record started now is deleted; a reopened draft stays as it was
+async function cancel(m: Member, lang: Lang, r: Row, fresh: boolean, done: () => Promise<unknown>) {
+  const t = T[pick(lang)];
+  if (fresh) await must(db.from("inspections").delete().eq("id", r.id));
+  await setAwaiting(m, null);
+  await say(m.chat_id, fresh ? t.cancelled : t.draft(title(r), r.missing));
+  return done();
+}
 
 export async function listObjects(m: Member, lang: Lang) {
-  const objects = await must<{ code: string; kind: string; address: string }[]>(db.from("objects").select("code, kind, address").order("code"));
-  return say(m.chat_id, T[pick(lang)].pick,
-    { inline_keyboard: objects.map((o) => [{ text: `${o.code} · ${o.kind}, ${o.address}`.slice(0, 60), callback_data: `o:${o.code}` }]) });
+  const objects = await must<{ code: string; kind: string }[]>(db.from("objects").select("code, kind").order("code"));
+  return say(m.chat_id, T[pick(lang)].pick, { inline_keyboard: objects.map((o) => [{ text: `${o.code} ${o.kind}`, callback_data: `o:${o.code}` }]) });
 }
 
-async function resume(m: Member, lang: Lang, r: Row) {
-  await setAwaiting(m, `insp:${r.id}`);
-  await say(m.chat_id, T[pick(lang)].start(title(r)), collecting(lang));
-  return say(m.chat_id, T[pick(lang)].left(fieldGaps(r)), stateButtons(lang, r.id));
-}
-
-// o: a new inspection of this object, f: go back to a draft the dispatcher asked about, q: the state of an inspection
-export async function onInspectCallback(m: Member, lang: Lang, type: string, value: string) {
+// o: start inspecting an object, f: reopen a draft the dispatcher asked about, q: the state of an inspection, x: cancel
+export async function onInspectCallback(m: Member, lang: Lang, type: string, value: string, done: () => Promise<unknown>) {
   if (type === "o") {
     const today = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
     const made = await must<{ id: number }>(db.from("inspections").insert({
       object_code: value, inspected_on: today, inspector: m.name, inspector_chat: m.chat_id, source: "bot",
     }).select("id").single());
-    return resume(m, lang, (await record(made.id))!);
+    return ask(m, lang, (await record(made.id))!, true, done);
   }
   const [idText, state] = value.split(":");
   const r = await record(Number(idText));
   if (!r) return say(m.chat_id, T[pick(lang)].gone);
-  if (type === "f") return resume(m, lang, r);
+  if (type === "f") return ask(m, lang, r, false, done);
+  if (type === "x") return cancel(m, lang, r, m.awaiting?.endsWith(":n") ?? false, done);
   if (type === "q" && (STATES as string[]).includes(state)) {
-    await must(db.from("inspections").update({ state, updated_at: new Date().toISOString() }).eq("id", r.id));
-    const now = (await record(r.id))!;
-    return say(m.chat_id, T[pick(lang)].got(T[pick(lang)].state[state as State].toLowerCase(), fieldGaps(now)), collecting(lang));
+    await update(r.id, { state });
+    return ask(m, lang, (await record(r.id))!, m.awaiting?.endsWith(":n") ?? false, done);
   }
 }
 
-export async function onInspectMessage(m: Member, lang: Lang, id: number, msg: Record<string, any>, done: () => Promise<unknown>) {
+export async function onInspectMessage(m: Member, lang: Lang, awaiting: string, msg: Record<string, any>, done: () => Promise<unknown>) {
   const t = T[pick(lang)], text: string = msg.text ?? "";
+  const [, idText, step, mode] = awaiting.split(":");
+  const id = Number(idText), fresh = mode === "n";
   const r = await record(id);
-  if (!r) { await setAwaiting(m, null); return say(m.chat_id, t.gone); }
-  if (isSave(text)) {
-    await setAwaiting(m, null);
-    await say(m.chat_id, r.missing.length ? t.draft(r.object_code, r.missing) : t.saved(r.object_code));
-    return done();
-  }
-  const change: Record<string, unknown> = {}, got: string[] = [];
-  if (msg.location) { change.lat = msg.location.latitude; change.lng = msg.location.longitude; got.push(t.what.point); }
+  if (!r) { await setAwaiting(m, null); await say(m.chat_id, t.gone); return done(); }
+  if (is(text, "cancel")) return cancel(m, lang, r, fresh, done);
   const photoId: string | undefined = msg.photo?.at(-1)?.file_id;
-  if (photoId) { change.photo = await keepFile(photoId, "inspections", "jpg", "image/jpeg"); got.push(t.what.photo); }
-  const note = (msg.caption ?? (msg.location || photoId ? "" : text)).trim();
-  if (note) {
-    const old = await must<{ note: string | null }>(db.from("inspections").select("note").eq("id", id).single());
-    change.note = [old.note, note].filter(Boolean).join("\n").slice(0, 2000);
-    got.push(t.what.note);
+  if (step === "photo" && photoId) {
+    const caption = String(msg.caption ?? "").trim();
+    await update(id, { photo: await keepFile(photoId, "inspections", "jpg", "image/jpeg"), ...(caption && !r.note && { note: caption.slice(0, 2000) }) });
+  } else if (step === "note" && text.trim()) {
+    await update(id, { note: text.trim().slice(0, 2000) });
+  } else if (step === "point" && msg.location) {
+    await update(id, { lat: msg.location.latitude, lng: msg.location.longitude });
+  } else if (step === "point" && is(text, "noPoint")) {
+    return finish(m, lang, r, done);
   }
-  if (!got.length) return say(m.chat_id, t.left(fieldGaps(r)), stateButtons(lang, id));
-  await must(db.from("inspections").update({ ...change, updated_at: new Date().toISOString() }).eq("id", id));
-  return say(m.chat_id, t.got(got.join(", "), fieldGaps((await record(id))!)), collecting(lang));
+  // a wrong kind of answer gets the same question again
+  return ask(m, lang, (await record(id))!, fresh, done);
 }
 
 // the dispatcher's request to fill a draft, with a button that reopens it in the bot
-export async function askToFill(chat: number, lang: Lang, r: Row) {
+export async function askToFill(chat: number, lang: Lang, r: Pick<Row, "id" | "object_code" | "kind" | "missing">) {
   const t = T[pick(lang)];
   return say(chat, t.asked(title(r), r.missing), { inline_keyboard: [[{ text: t.fill, callback_data: `f:${r.id}` }]] });
 }

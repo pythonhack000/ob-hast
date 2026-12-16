@@ -40,12 +40,18 @@ const T = {
     here: "Я на месте", found: "Нашли поломку", done: "Работа закончена", changeEta: "Сменить срок", changeCause: "Сменить причину", team: "Состав бригады",
     need: "Сообщить диспетчеру", resume: "Продолжаем работу", askNeed: "Что сообщить диспетчеру?",
     needs: { shutoff: "Нужно перекрыть узел", hold: "Откладываем работу" } as Record<Ask, string>,
-    askNeedNote: { shutoff: "Какой узел и где? Шлите текст, фото и голосовые, сколько нужно. Всё отправили: «Готово».", hold: "Почему откладываете и до когда? Шлите текст, фото и голосовые, сколько нужно. Всё отправили: «Готово»." } as Record<Ask, string>,
+    askNeedNote: { shutoff: "Какой узел и где? Нужно фото, к нему текст или голосовое. Всё отправили: «Готово».", hold: "Почему откладываете и до когда? Нужно фото, к нему текст или голосовое. Всё отправили: «Готово»." } as Record<Ask, string>,
+    askNoPhoto: "Без фото не отправить. Пришлите фото, потом «Готово».",
+    take: "Принял", taken: "Приняли, диспетчер это видит. Приедете на место: «Я на месте».", back: "Назад", backToWork: "Вернулись к работе.",
+    stage: (n: number, what: string) => `Шаг ${n} из 5: ${what}`,
+    stages: { take: "примите наряд кнопкой «Принял»", go: "приедете, нажмите «Я на месте»", before: "фото места до работ", cause: "причина и срок", after: "закончили, нажмите «Работа закончена» и пришлите фото после" } as Record<Stage, string>,
+    wantBefore: "Сначала фото места до работ, без него работу не закончить.",
+    wantAfter: "Жду фото после работ. Передумали: «Назад».",
     askSent: "Готово", added: "Добавили. Ещё что-то шлите, всё отправили: «Готово».", askEmpty: "Пока ничего не пришло. Напишите, пришлите фото или голосовое.",
     needSent: "Диспетчер получил. Как перекроют, придёт сюда.", held: "Работа отложена, диспетчер видит причину. Вернулись: «Продолжаем работу».",
     resumed: "Продолжаем. Диспетчер это видит.",
     card: (no: number, what: string, where: string, homes: number, since: string, lead: boolean) =>
-      `Наряд ${no}: ${what}\n${where}, ${homes} квартир\nЖалобы идут с ${since}.\n\n${lead ? "Когда приедете, нажмите «Я на месте», бот возьмёт геолокацию." : "Отметку «на месте» ставит бригадир."} Точка ниже, её можно открыть в навигаторе.`,
+      `Наряд ${no}: ${what}\n${where}, ${homes} квартир\nЖалобы идут с ${since}.\n\n${lead ? "Нажмите «Принял», диспетчер увидит, что наряд у вас. На месте нажмите «Я на месте», бот возьмёт геолокацию." : "Отметки ставит бригадир."} Точка ниже, её можно открыть в навигаторе.`,
     arrived: (at: string, m: number) => `Отметили: на месте в ${at}, ${m} м от точки. Сфотографируйте место до начала работ и отправьте фото сюда.`,
     far: (m: number) => `Вы в ${m >= 1000 ? (m / 1000).toFixed(1) + " км" : m + " м"} от точки. Отметку записали, диспетчер увидит расстояние.`,
     already: "Отметка о прибытии уже есть.",
@@ -81,12 +87,18 @@ const T = {
     here: "Ман дар ҷой", found: "Вайронӣ ёфтем", done: "Кор тамом шуд", changeEta: "Иваз кардани мӯҳлат", changeCause: "Иваз кардани сабаб", team: "Ҳайати бригада",
     need: "Ба диспетчер хабар", resume: "Корро идома медиҳем", askNeed: "Ба диспетчер чӣ хабар диҳем?",
     needs: { shutoff: "Гиреҳро бастан лозим", hold: "Корро мавқуф мегузорем" } as Record<Ask, string>,
-    askNeedNote: { shutoff: "Кадом гиреҳ ва дар куҷо? Матн, акс ва овоз фиристед, чанд ки лозим. Ҳамаашро фиристодед: «Тайёр».", hold: "Чаро мавқуф мегузоред ва то кай? Матн, акс ва овоз фиристед, чанд ки лозим. Ҳамаашро фиристодед: «Тайёр»." } as Record<Ask, string>,
+    askNeedNote: { shutoff: "Кадом гиреҳ ва дар куҷо? Акс лозим, бо он матн ё овоз. Ҳамаашро фиристодед: «Тайёр».", hold: "Чаро мавқуф мегузоред ва то кай? Акс лозим, бо он матн ё овоз. Ҳамаашро фиристодед: «Тайёр»." } as Record<Ask, string>,
+    askNoPhoto: "Бе акс фиристода намешавад. Акс фиристед, баъд «Тайёр».",
+    take: "Қабул кардам", taken: "Қабул шуд, диспетчер мебинад. Ба ҷой расидед: «Ман дар ҷой».", back: "Бозгашт", backToWork: "Ба кор баргаштем.",
+    stage: (n: number, what: string) => `Қадами ${n} аз 5: ${what}`,
+    stages: { take: "супоришро бо тугмаи «Қабул кардам» қабул кунед", go: "расидед, «Ман дар ҷой»-ро пахш кунед", before: "акси ҷой пеш аз кор", cause: "сабаб ва мӯҳлат", after: "тамом шуд, «Кор тамом шуд»-ро пахш кунед ва акси баъд аз корро фиристед" } as Record<Stage, string>,
+    wantBefore: "Аввал акси ҷой пеш аз кор, бе он корро тамом кардан намешавад.",
+    wantAfter: "Акси баъд аз корро интизорам. Фикратонро дигар кардед: «Бозгашт».",
     askSent: "Тайёр", added: "Илова шуд. Боз чизе бошад фиристед, ҳамаашро фиристодед: «Тайёр».", askEmpty: "Ҳоло чизе нарасид. Нависед, акс ё овоз фиристед.",
     needSent: "Диспетчер гирифт. Вақте ки бастанд, ба ин ҷо меояд.", held: "Кор мавқуф гузошта шуд, диспетчер сабабро мебинад. Баргаштед: «Корро идома медиҳем».",
     resumed: "Идома медиҳем. Диспетчер мебинад.",
     card: (no: number, what: string, where: string, homes: number, since: string, lead: boolean) =>
-      `Супориши ${no}: ${what}\n${where}, ${homes} хонадон\nШикоятҳо аз соати ${since}.\n\n${lead ? "Вақте ки расидед, «Ман дар ҷой»-ро пахш кунед, бот ҷойгиршавиро мегирад." : "Қайди «дар ҷой»-ро сардори бригада мегузорад."} Нуқта дар поён аст, онро дар навигатор кушодан мумкин.`,
+      `Супориши ${no}: ${what}\n${where}, ${homes} хонадон\nШикоятҳо аз соати ${since}.\n\n${lead ? "«Қабул кардам»-ро пахш кунед, диспетчер мебинад, ки супориш дар дасти шумост. Дар ҷой «Ман дар ҷой»-ро пахш кунед, бот ҷойгиршавиро мегирад." : "Қайдҳоро сардори бригада мегузорад."} Нуқта дар поён аст, онро дар навигатор кушодан мумкин.`,
     arrived: (at: string, m: number) => `Қайд шуд: соати ${at} дар ҷой, ${m} м аз нуқта. Ҷойро пеш аз кор сурат гиред ва аксро ба ин ҷо фиристед.`,
     far: (m: number) => `Шумо ${m >= 1000 ? (m / 1000).toFixed(1) + " км" : m + " м"} аз нуқта дуред. Қайд шуд, диспетчер масофаро мебинад.`,
     already: "Қайди расидан аллакай ҳаст.",
@@ -116,7 +128,8 @@ const T = {
 };
 
 const pick = (lang: Lang): L => (lang === "tg" ? "tg" : "ru");
-type Button = "here" | "found" | "done" | "changeEta" | "changeCause" | "team" | "need" | "resume" | "askSent";
+type Button = "here" | "found" | "done" | "changeEta" | "changeCause" | "team" | "need" | "resume" | "askSent" | "back";
+type Stage = "take" | "go" | "before" | "cause" | "after";
 const is = (text: string, key: Button) => T.ru[key] === text || T.tg[key] === text;
 const say = (chat: number, text: string, markup?: unknown) => tg("sendMessage", { chat_id: chat, text, reply_markup: markup });
 const inline = (rows: [string, string][][]) => ({ inline_keyboard: rows.map((r) => r.map(([text, callback_data]) => ({ text, callback_data }))) });
@@ -149,16 +162,29 @@ function keyboard(m: Member, lang: Lang, job: Job | null, held = false) {
   return { keyboard: [[t.found, inspect], [t.team]], resize_keyboard: true };
 }
 
-async function showJob(m: Member, lang: Lang) {
+const stepsOf = async (jobId: number) =>
+  new Set((await must<{ step: string }[]>(db.from("work_log").select("step").eq("incident_id", jobId))).map((w) => w.step));
+
+// the one thing the lead does next, out of five: take the job, arrive, photo before, cause and time, photo after
+async function stage(lang: Lang, job: Job) {
+  const t = T[pick(lang)], done = await stepsOf(job.id);
+  const [n, next]: [number, Stage] = job.state === "crew_sent" ? (done.has("taken") ? [2, "go"] : [1, "take"])
+    : !done.has("before") ? [3, "before"] : !job.eta ? [4, "cause"] : [5, "after"];
+  return t.stage(n, t.stages[next]);
+}
+
+export async function showJob(m: Member, lang: Lang) {
   const job = await activeJob(m.crew_id), t = T[pick(lang)];
   if (!job) return say(m.chat_id, t.free, keyboard(m, lang, null));
   if (job.state === "crew_sent") {
-    const s = job.systems;
-    await say(m.chat_id, t.card(job.id, KIND[job.kind]?.[pick(lang)] ?? job.kind, `${s.name}, ${s.district}`, s.households, hhmm(job.opened_at), m.role === "lead"),
-      keyboard(m, lang, job));
-    return tg("sendLocation", { chat_id: m.chat_id, latitude: s.lat, longitude: s.lng });
+    const s = job.systems, lead = m.role === "lead", taken = (await stepsOf(job.id)).has("taken");
+    const card = t.card(job.id, KIND[job.kind]?.[pick(lang)] ?? job.kind, `${s.name}, ${s.district}`, s.households, hhmm(job.opened_at), lead);
+    await say(m.chat_id, lead ? `${card}\n\n${await stage(lang, job)}` : card, lead && !taken ? inline([[[t.take, `a:${job.id}`]]]) : undefined);
+    return tg("sendLocation", { chat_id: m.chat_id, latitude: s.lat, longitude: s.lng, reply_markup: keyboard(m, lang, job) });
   }
-  return say(m.chat_id, job.state === "review" ? t.waitReview : t.working, keyboard(m, lang, job, await isHeld(job.id)));
+  if (job.state === "review") return say(m.chat_id, t.waitReview, keyboard(m, lang, job));
+  const text = m.role === "lead" ? `${t.working}\n\n${await stage(lang, job)}` : t.working;
+  return say(m.chat_id, text, keyboard(m, lang, job, await isHeld(job.id)));
 }
 
 const crewMembers = (crewId: string) => must<Member[]>(db.from("crew_members").select(MEMBER).eq("crew_id", crewId).order("joined_at"));
@@ -227,6 +253,7 @@ async function arrive(m: Member, lang: Lang, job: Job, lat: number, lng: number)
   const far = metres(lat, lng, job.systems.lat, job.systems.lng);
   await must(db.from("incidents").update({ state: "on_site", arrived_at: at.toISOString(), zone_lat: lat, zone_lng: lng, arrived_m: far })
     .eq("id", job.id).eq("state", "crew_sent"));
+  if (!(await stepsOf(job.id)).has("taken")) await entry(m, job.id, "taken");
   await entry(m, job.id, "arrived", { lat, lng, note: `${far} м от точки` });
   await setAwaiting(m, "before");
   if (far > NEAR_M) await say(m.chat_id, t.far(far));
@@ -278,9 +305,12 @@ async function finishAsk(m: Member, lang: Lang, job: Job, ask: Ask) {
   const t = T[pick(lang)];
   const since = await must<{ created_at: string }[]>(db.from("work_log").select("created_at").eq("incident_id", job.id)
     .in("step", ask === "hold" ? ["resumed"] : ["shut"]).order("created_at", { ascending: false }).limit(1));
-  let sent = db.from("work_log").select("id").eq("incident_id", job.id).eq("step", ask);
+  let sent = db.from("work_log").select("photo").eq("incident_id", job.id).eq("step", ask);
   if (since[0]) sent = sent.gt("created_at", since[0].created_at);
-  if (!(await must<{ id: number }[]>(sent)).length) return say(m.chat_id, t.askEmpty, askKeyboard(lang));
+  const entries = await must<{ photo: string | null }[]>(sent);
+  if (!entries.length) return say(m.chat_id, t.askEmpty, askKeyboard(lang));
+  // a hold or a valve request changes the job's course, so it carries a photo like every other change
+  if (!entries.some((e) => e.photo)) return say(m.chat_id, t.askNoPhoto, askKeyboard(lang));
   await setAwaiting(m, null);
   return say(m.chat_id, ask === "hold" ? t.held : t.needSent, keyboard(m, lang, job, ask === "hold" || await isHeld(job.id)));
 }
@@ -317,7 +347,7 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
   const t = T[pick(lang)], text: string = msg.text ?? "", awaiting = m.awaiting ?? "";
   const photoId: string | undefined = msg.photo?.at(-1)?.file_id;
 
-  if (awaiting.startsWith("insp:")) return onInspectMessage(m, lang, Number(awaiting.slice(5)), msg, () => showJob(m, lang));
+  if (awaiting.startsWith("insp:")) return onInspectMessage(m, lang, awaiting, msg, () => showJob(m, lang));
   if (isInspectButton(text)) return listObjects(m, lang);
   if (is(text, "found")) {
     await setAwaiting(m, "found_place");
@@ -335,7 +365,7 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
   const job = await activeJob(m.crew_id);
   if (!job) return showJob(m, lang);
   if (job.state === "review") return say(m.chat_id, t.waitReview, keyboard(m, lang, job));
-  const leadAction = msg.location || ["done", "changeEta", "changeCause", "need", "resume"].some((k) => is(text, k as Button));
+  const leadAction = msg.location || ["done", "changeEta", "changeCause", "need", "resume", "back"].some((k) => is(text, k as Button));
   if (leadAction && m.role !== "lead") return say(m.chat_id, t.leadOnly);
   if (msg.location) return job.state === "crew_sent" ? arrive(m, lang, job, msg.location.latitude, msg.location.longitude) : say(m.chat_id, t.already);
   if (job.state !== "on_site") return m.role === "lead" ? showJob(m, lang) : say(m.chat_id, t.notStarted);
@@ -346,13 +376,25 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
     await entry(m, job.id, "resumed");
     return say(m.chat_id, t.resumed, keyboard(m, lang, job));
   }
-  if (is(text, "done")) { await setAwaiting(m, "after"); return say(m.chat_id, t.askAfter); }
+  if (awaiting === "after" && is(text, "back")) {
+    await setAwaiting(m, null);
+    return say(m.chat_id, t.backToWork, keyboard(m, lang, job));
+  }
+  if (is(text, "done")) {
+    if (!(await stepsOf(job.id)).has("before")) { await setAwaiting(m, "before"); return say(m.chat_id, t.wantBefore); }
+    await setAwaiting(m, "after");
+    return say(m.chat_id, t.askAfter, { keyboard: [[t.back]], resize_keyboard: true });
+  }
+  // the lead owes a photo before or after the work: anything else gets the same request back
+  if (m.role === "lead" && (awaiting === "before" || awaiting === "after") && !photoId) {
+    return say(m.chat_id, awaiting === "after" ? t.wantAfter : t.wantBefore);
+  }
   if (is(text, "changeEta")) return askEta(m, lang, job.id);
   if (is(text, "changeCause")) return askCause(m, lang, job.id);
   return addToTimeline(m, lang, job, msg);
 }
 
-// c: cause, z: what was shut off, e: when the water comes back, n: a word to the dispatcher (each carries the incident id); r: remove a worker
+// a: the lead takes the job, c: cause, z: what was shut off, e: when the water comes back, n: a word to the dispatcher (each carries the incident id); r: remove a worker
 export async function onCrewCallback(m: Member, lang: Lang, type: string, value: string) {
   const t = T[pick(lang)];
   if (m.role !== "lead") return say(m.chat_id, t.leadOnly);
@@ -367,6 +409,10 @@ export async function onCrewCallback(m: Member, lang: Lang, type: string, value:
   const [idText, choice] = value.split(":");
   const id = Number(idText);
   const job = await must<Job | null>(db.from("incidents").select(JOB).eq("id", id).maybeSingle());
+  if (type === "a" && job?.crew_id === m.crew_id && job.state === "crew_sent") {
+    if (!(await stepsOf(id)).has("taken")) await entry(m, id, "taken");
+    return say(m.chat_id, `${t.taken}\n\n${await stage(lang, job)}`, keyboard(m, lang, job));
+  }
   if (!job || job.crew_id !== m.crew_id || job.state !== "on_site") return showJob(m, lang);
 
   if (type === "n" && (ASKS as string[]).includes(choice)) {

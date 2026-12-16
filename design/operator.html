@@ -26,6 +26,12 @@
   .what { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: baseline; }
   .what i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
   .what b { font-weight: 600; }
+  .track { margin: 0 0 8px; font-size: 13px; line-height: 1.7; color: var(--ink3); }
+  .track span { white-space: nowrap; }
+  .track i { font-style: normal; }
+  .track .did { color: var(--ink2); }
+  .track .now { color: var(--water); font-weight: 600; }
+  .track time { font-variant-numeric: tabular-nums; color: var(--ink3); }
   .what small, .meta { color: var(--ink3); font-size: 13px; }
   .meta { margin: 4px 0 0 20px; }
   .acts { margin: 10px 0 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -294,7 +300,7 @@
 
   const CAUSE = { pipe_burst: 'порыв трубы', joint_leak: 'течь на стыке или задвижке', blockage: 'засор', pump_stopped: 'встал насос',
     no_power: 'нет света на насосной', dig_damage: 'трубу повредили при раскопке', other: 'другая поломка' };
-  const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', arrived: 'отметились на месте', before: 'фото до работ', cause: 'причина',
+  const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', taken: 'принял наряд', arrived: 'отметились на месте', before: 'фото до работ', cause: 'причина',
     eta: 'срок', photo: 'фото', hold: 'отложили работу', resumed: 'продолжили работу', shutoff: 'просят перекрыть узел', shut: 'узел перекрыт', note: 'пишет', voice: 'голосовое', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям' };
   const ACTOR = { assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер', shut: 'Диспетчер' };
   const SOURCE = { meter: 'по счётчику давления', operator: 'со звонка', crew: 'нашла бригада' };
@@ -305,12 +311,13 @@
     'Это не сеть водоканала: обратитесь в управляющую компанию вашего дома.'];
   const FAR_M = 500;
   // what is open on screen survives the 5-second refresh: a crew picker, a return note being typed
-  const ui = { pick: null, ret: null, note: {}, ans: null, reply: {}, more: {} };
+  const ui = { pick: null, ret: null, note: {}, ans: null, reply: {}, more: {}, near: null };
   let crews = [], lastDrawn = '';
 
   function crewState(r) {
     const who = r.crew_id || 'Бригада';
-    return { open: 'ждёт бригаду', crew_sent: `${who} едет с ${hhmm(r.crew_sent_at)}`, on_site: `${who} на месте с ${hhmm(r.arrived_at)}`,
+    const taken = r.work.find(w => w.step === 'taken');
+    return { open: 'ждёт бригаду', crew_sent: taken ? `${who} приняла в ${hhmm(taken.at)}, едет` : `${who} ещё не приняла наряд`, on_site: `${who} на месте с ${hhmm(r.arrived_at)}`,
       review: `${who} закончила в ${hhmm(r.done_at)}, ждёт приёмки`, fixed: `закрыта в ${hhmm(r.fixed_at)}` }[r.state] || r.state;
   }
 
@@ -347,6 +354,18 @@
       + (hold.length ? block(hold, 'Бригада отложила работу') : '');
   }
 
+  // where the job stands, step by step; a job the crew found itself starts with the photo already taken
+  const TRACK = [['assigned', 'выдан'], ['taken', 'принял'], ['arrived', 'на месте'], ['before', 'фото до'], ['eta', 'причина и срок'], ['after', 'фото после'], ['accepted', 'принято']];
+  function track(r) {
+    const back = r.work.findLastIndex(w => w.step === 'returned'), found = r.work.find(w => w.step === 'found');
+    const at = (step, i) => found && i < 4 ? found : r.work.filter((w, j) => w.step === step && (i < 5 || j > back)).at(-1);
+    const next = TRACK.findIndex(([step], i) => !at(step, i));
+    return `<p class="track">${TRACK.map(([step, label], i) => {
+      const w = at(step, i);
+      return `<span class="${w ? 'did' : i === next ? 'now' : ''}">${label}${w ? ` <time>${hhmm(w.at)}</time>` : ''}</span>`;
+    }).join(' <i>→</i> ')}</p>`;
+  }
+
   function work(r) {
     if (!r.crew_id && !r.work.length) return '';
     const facts = [r.cause && `<b>${CAUSE[r.cause]}</b>`, r.eta && `воду обещали к ${hhmm(r.eta)}`, r.zone_m && ZONE[r.zone_m],
@@ -355,6 +374,7 @@
     const pair = r.state === 'review' || r.state === 'fixed' ? [last('before') || last('found'), last('after')] : [];
     const votes = r.confirmed_yes + r.confirmed_no;
     return `<div class="work">
+      ${r.crew_id ? track(r) : ''}
       ${facts.length ? `<p>${facts.join(' · ')}</p>` : ''}
       ${r.state === 'on_site' && r.return_note ? `<p class="far">Вернули бригаде: ${esc(r.return_note)}</p>` : ''}
       ${asks(r)}
@@ -505,10 +525,12 @@
     if (!b) return;
     if (b.dataset.pick) { ui.pick = b.dataset.pick; return load(); }
     if (b.dataset.more) { ui.more[b.dataset.more] = true; return load(); }
+    if (b.dataset.nearopen) { ui.near = b.dataset.nearopen; lastDrawn = ''; return load(); }
     if (b.dataset.iorder) {
       b.disabled = true;
       const body = await post({ action: 'inspect_order', object: b.dataset.iorder, crew: b.dataset.crew });
       if (!body) return;
+      ui.near = null;
       done['o' + b.closest('li').dataset.k] = body.error || `${b.dataset.crew} получила в боте просьбу осмотреть объект ${b.dataset.iorder}`;
       lastDrawn = ''; return load();
     }
@@ -849,7 +871,7 @@
   // a table or a map, asks the specialist for what a draft lacks and turns a fault into a job for a crew.
   const ISTATE = { ok: ['Исправен', 'var(--water)'], service: ['Требует обслуживания', 'var(--weak)'], repair: ['Требует ремонта', 'var(--dry)'] };
   const IVIEWS = { list: 'Список', table: 'Таблица', map: 'Карта' };
-  const IFILTERS = { all: 'Все', red: 'Красный список', repair: 'Требуют ремонта', service: 'Требуют обслуживания', draft: 'Черновики' };
+  const IFILTERS = { all: 'Все', red: 'У школ и больниц', repair: 'Ремонт', service: 'Обслуживание', draft: 'Черновики' };
   // objects this close to a complaint's zone show up on its card with their last inspection
   const NEAR_OBJECT_M = 1200;
   const insp = { objects: [], rows: [], view: 'list', filter: 'all', map: null, said: {} };
@@ -875,7 +897,7 @@
   function drawInspections() {
     const rows = insp.rows, drafts = rows.filter(r => r.missing.length).length, count = k => rows.filter(r => r.state === k).length;
     $('iTitle').textContent = `${rows.length} ${plural(rows.length, 'осмотр', 'осмотра', 'осмотров')}: ${rows.length - drafts} ${plural(rows.length - drafts, 'полный', 'полных', 'полных')}, ${drafts} ${plural(drafts, 'черновик', 'черновика', 'черновиков')}`;
-    $('iSub').textContent = `Исправны ${count('ok')}, требуют обслуживания ${count('service')}, требуют ремонта ${count('repair')}. Учебный набор кейса: объекты и записи вымышлены.`;
+    $('iSub').textContent = `Исправны ${count('ok')}, обслуживание ${count('service')}, ремонт ${count('repair')}. Учебные данные кейса, объекты вымышлены.`;
     $('iView').innerHTML = Object.entries(IVIEWS).map(([k, t]) => chip(t, k === insp.view, `data-iv="${k}"`)).join('');
     $('iFilter').innerHTML = Object.entries(IFILTERS).map(([k, t]) => chip(t, k === insp.filter, `data-if="${k}"`)).join('');
     const list = shown();
@@ -883,27 +905,28 @@
     $('iBody').innerHTML = !list.length ? '<p class="empty">Под этот фильтр осмотров нет</p>' : insp.view === 'table' ? inspTable(list) : `<ul>${list.map(inspItem).join('')}</ul>`;
   }
 
+  // one action per record, the one that moves it on: a draft needs its gaps filled, a fault needs a crew
   function inspItem(r) {
     const [label, color] = ISTATE[r.state] || ['Состояние не указано', 'var(--ink3)'];
-    const who = [dmy(r.inspected_on) || 'без даты', r.inspector || 'специалист не указан', coords(r) || 'нет координат'].join(' · ');
     const here = r.lat != null ? r : { lat: r.object_lat, lng: r.object_lng };
-    const gaps = r.missing.length ? `<p class="far">Черновик, не хватает: ${esc(r.missing.join(', '))}${r.asked_at ? `. Запросили в ${hhmm(r.asked_at)}` : ''}</p>` : '';
-    const acts = [
-      r.missing.length && `<button class="quiet" data-iask="${r.id}">${r.in_bot ? 'Запросить в боте' : 'Отметить запрос'}: ${esc(r.missing.join(', '))}</button>`,
-      r.missing.length && `<button class="quiet" data-ifill="${r.id}">Дополнить в форме</button>`,
-      isFault(r) && !r.incident_id && `<button data-ijob="${r.id}">Заявка бригаде</button>`,
-    ].filter(Boolean);
+    const act = r.missing.length ? `<button class="quiet" data-iask="${r.id}">Попросить дополнить</button>`
+      : isFault(r) && !r.incident_id ? `<button data-ijob="${r.id}">Отправить на ремонт</button>` : '';
+    const ready = crews.filter(c => c.lead);
     return `<li><div class="what"><i style="background:${color}"></i><span><b>${esc(r.object_code)}</b> · ${esc(r.kind)}</span><small>${label}</small></div>
-      <p class="meta">${esc(r.address)}${r.near ? ` · <span class="red">рядом ${esc(r.near)}</span>` : ''}<br>${esc(who)}</p>
-      ${r.note ? `<p class="said">${esc(r.note)}</p>` : ''}${gaps}
-      ${r.incident_id ? `<p class="done">Заявка № ${r.incident_id} во вкладке «Заявки», оттуда уходит бригаде</p>` : ''}
-      <details><summary>${r.photo ? 'Фото и место' : 'Место на карте'}</summary>
+      <p class="meta">${esc(r.address)}${r.near ? ` · <span class="red">рядом ${esc(r.near)}</span>` : ''} · ${dmy(r.inspected_on) || 'без даты'}, ${esc(r.inspector || 'специалист не указан')}</p>
+      ${r.note ? `<p class="said">${esc(r.note)}</p>` : ''}
+      ${r.missing.length ? `<p class="far">Нет: ${esc(r.missing.join(', '))}${r.asked_at ? `. Попросили в ${hhmm(r.asked_at)}` : ''}</p>` : ''}
+      ${r.incident_id ? `<p class="done">На ремонте: заявка № ${r.incident_id} во вкладке «Заявки»</p>` : ''}
+      ${act ? `<div class="acts one">${act}</div>` : ''}
+      ${insp.said[r.id] ? `<p class="done">${esc(insp.said[r.id])}</p>` : ''}
+      <details><summary>${r.photo ? 'Фото, место, осмотреть заново' : 'Место, осмотреть заново'}</summary>
         ${r.photo ? `<a href="${esc(r.photo)}" target="_blank"><img class="big" src="${esc(r.photo)}" alt="Объект ${esc(r.object_code)}, ${esc(r.kind)}" loading="lazy"></a>` : '<p class="meta">Фото нет</p>'}
         ${here.lat != null ? `<a class="spot" href="https://www.openstreetmap.org/?mlat=${here.lat}&mlon=${here.lng}#map=18/${here.lat}/${here.lng}" target="_blank" rel="noopener">${tiles(here.lat, here.lng)}<i></i></a>
-          ${r.lat == null ? '<p class="meta">Точка из справочника объектов: специалист координаты не записал</p>' : ''}` : ''}
-      </details>
-      ${acts.length ? `<div class="acts${acts.length === 1 ? ' one' : ''}">${acts.join('')}</div>` : ''}
-      ${insp.said[r.id] ? `<p class="done">${esc(insp.said[r.id])}</p>` : ''}</li>`;
+          <p class="meta">${r.lat != null ? coords(r) : 'Специалист точку не отправил, показана точка из справочника'}</p>` : ''}
+        ${ready.length ? `<p class="meta">Состояние меняется только новым осмотром с фото. Отправить бригаду осмотреть:</p><div class="chips">${ready.map(c =>
+          `<button type="button" data-iorder="${esc(r.object_code)}" data-crew="${esc(c.id)}" data-iid="${r.id}">${esc(c.id)}</button>`).join('')}</div>` : ''}
+        ${r.missing.length ? `<p class="meta"><a href="inspect.html?id=${r.id}">Дополнить самому в форме</a></p>` : ''}
+      </details></li>`;
   }
 
   const ICOLS = ['Объект', 'Тип', 'Адрес', 'Рядом', 'Дата', 'Специалист', 'Координаты', 'Состояние', 'Замечание', 'Фото', 'Не хватает', 'Заявка'];
@@ -976,14 +999,20 @@
     if (b.dataset.iv) { insp.view = b.dataset.iv; return drawInspections(); }
     if (b.dataset.if) { insp.filter = b.dataset.if; return drawInspections(); }
     if (b.dataset.x) return EXPORTS[b.dataset.x]();
-    if (b.dataset.ifill) return location.assign(`inspect.html?id=${b.dataset.ifill}`);
+    if (b.dataset.iorder) {
+      b.disabled = true;
+      const body = await post({ action: 'inspect_order', object: b.dataset.iorder, crew: b.dataset.crew });
+      if (!body) return;
+      insp.said[b.dataset.iid] = body.error || `${b.dataset.crew} получила в боте просьбу осмотреть объект ${b.dataset.iorder}`;
+      return drawInspections();
+    }
     const id = +(b.dataset.iask || b.dataset.ijob);
     if (!id) return;
     b.disabled = true;
     const body = await post({ action: b.dataset.iask ? 'inspect_ask' : 'inspect_job', id });
     if (!body) return;
-    insp.said[id] = body.error || (b.dataset.iask ? (body.sent ? 'Специалист получил запрос в боте с кнопкой «Дополнить»' : 'Запрос отмечен. Этот осмотр внесён не из бота, специалисту нужно сказать лично')
-      : `Заявка № ${body.incident} появилась во вкладке «Заявки»: отправьте туда бригаду`);
+    insp.said[id] = body.error || (b.dataset.iask ? (body.sent ? 'Специалисту ушло в бот, что дополнить' : 'Записали. Этот осмотр внесён не из бота, скажите специалисту сами')
+      : `Заявка № ${body.incident} во вкладке «Заявки», отправьте туда бригаду`);
     loadInspections();
   });
 
@@ -993,11 +1022,12 @@
     const near = insp.objects.map(o => ({ o, m: metresTo(r.lat, r.lng, o.lat, o.lng) })).filter(x => x.m <= NEAR_OBJECT_M).sort((a, b) => a.m - b.m).slice(0, 3);
     if (!near.length) return '';
     const ready = crews.filter(c => c.lead);
-    return `<div class="near">Рядом по осмотрам:${near.map(({ o, m }) => {
-      const last = insp.rows.find(x => x.object_code === o.code);
-      const said = last ? `${ISTATE[last.state]?.[0].toLowerCase() || 'состояние не записано'}, осмотр ${dmy(last.inspected_on)}` : 'ещё не осматривали';
-      return `<br><b>${esc(o.code)} · ${esc(o.kind)}</b>, ${Math.round(m / 10) * 10} м: ${said}${ready.length ? `<div class="chips">${ready.map(c =>
-        `<button type="button" data-iorder="${esc(o.code)}" data-crew="${esc(c.id)}">Осмотреть: ${esc(c.id)}</button>`).join('')}</div>` : ''}`;
+    return `<div class="near">Рядом осмотренные объекты:${near.map(({ o, m }) => {
+      const last = insp.rows.find(x => x.object_code === o.code), key = `${r.id}:${o.code}`;
+      const said = last ? `${(ISTATE[last.state]?.[0] || 'состояние не записано').toLowerCase()}, ${dmy(last.inspected_on)}` : 'не осматривали';
+      return `<br><b>${esc(o.code)} ${esc(o.kind)}</b>, ${Math.round(m / 10) * 10} м: ${said}
+        ${ready.length ? (ui.near === key ? `<div class="chips">${ready.map(c => `<button type="button" data-iorder="${esc(o.code)}" data-crew="${esc(c.id)}">${esc(c.id)}</button>`).join('')}</div>`
+          : ` <button type="button" class="more" data-nearopen="${key}">Осмотреть</button>`) : ''}`;
     }).join('')}${done['o' + r.id] ? `<p class="done">${esc(done['o' + r.id])}</p>` : ''}</div>`;
   }
 
