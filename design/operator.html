@@ -318,6 +318,8 @@
   async function load() {
     $('clock').textContent = hhmm(new Date());
     loadNotices();
+    // a lead who opened the crew link a minute ago must show up in the crew picker without a reload
+    loadCrews();
     try {
       const res = await fetch(OPS, { headers: { 'x-operator-pin': pin } });
       if (!res.ok) throw new Error(res.status);
