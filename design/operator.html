@@ -132,7 +132,7 @@
   .ret textarea { min-height: 72px; resize: vertical; }
   .ret .acts { margin-left: 0; }
   .ret .chips button { text-align: left; padding: 8px 12px; }
-  .call { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .call { margin-top: 12px; }
   #vCall { margin-top: 10px; display: grid; gap: 8px; }
   #qFind, #qNote { height: 44px; }
   #qList { margin-top: 8px; }
@@ -202,12 +202,12 @@
     <h1 id="title">Загружаем заявки</h1>
     <p class="note" id="sub"></p>
     <div class="shift" id="shift"></div>
-    <p class="err" id="err" hidden></p>
-    <ul id="list"></ul>
     <details class="call"><summary>Заявка со звонка</summary>
       <form id="vCall"><div class="chips" id="qKind"></div><div class="zpick"><input id="qFind" placeholder="Зона: начните вводить, например 101 или Сино" autocomplete="off" aria-label="Поиск зоны"><div id="qList"></div></div>
         <input id="qNote" placeholder="Подробности, например: 3 подъезд, течёт из-под асфальта"><button class="send">Добавить заявку</button>
         <p class="sent" id="qDone" hidden></p></form></details>
+    <p class="err" id="err" hidden></p>
+    <ul id="list"></ul>
   </div>
   <div id="vInsp" hidden>
     <h1 id="iTitle">Загружаем осмотры</h1>
@@ -446,13 +446,13 @@
     if (r.state === 'fixed') return '';
     if (r.state === 'review') {
       const typing = ui.ret === r.id;
-      return `<div class="acts"><button class="ok" data-id="${r.id}" data-a="accept">Принять работу</button><button data-ret="${r.id}" ${typing ? 'disabled' : ''}>Вернуть</button></div>
+      return `<div class="acts"><button class="ok" data-id="${r.id}" data-a="accept">Принять работу</button><button class="quiet" data-ret="${r.id}" ${typing ? 'disabled' : ''}>Вернуть бригаде</button></div>
         ${typing ? `<div class="ret"><div class="chips">${RETURN_REASONS.map(t => `<button type="button" data-reason="${esc(t)}">${esc(t)}</button>`).join('')}</div>
           <textarea data-note="${r.id}" placeholder="Что поправить, бригада получит это в боте">${esc(ui.note[r.id] || '')}</textarea>
           <div class="acts one"><button data-id="${r.id}" data-a="return">Отправить бригаде</button></div></div>` : ''}`;
     }
     if (r.state === 'open') return `<div class="acts"><button data-pick="${r.id}" ${ui.pick === String(r.id) ? 'disabled' : ''}>Отправить бригаду</button>
-      <button class="ok" data-id="${r.id}" data-a="fixed">${fixLabel}</button></div>${picker(String(r.id))}`;
+      <button class="quiet" data-id="${r.id}" data-a="fixed">${fixLabel}, без бригады</button></div>${picker(String(r.id))}`;
     return `<div class="acts one"><button class="quiet" data-id="${r.id}" data-a="fixed">${fixLabel}, без отчёта бригады</button></div>`;
   }
 
@@ -474,8 +474,8 @@
     const objects = insp.objects.length ? objectsNow().filter(x => rank(x.r) < 2).length : 0;
     const rest = [held && `${held} ${plural(held, 'отложена', 'отложены', 'отложены')}`, old && `${old} со вчера, они первые в списке`].filter(Boolean);
     return `<p><b>Сегодня закрыто: ${closed.length}</b>${byCrew.length ? ` (${byCrew.join(', ')})` : ''}</p>
-      <p><b>Осталось заявок: ${left.length}</b>${rest.length ? `, из них ${rest.join(', ')}` : ''}</p>
-      ${objects ? `<p><b>По осмотрам ждут бригаду: ${objects} ${plural(objects, 'объект', 'объекта', 'объектов')}</b>, вкладка «Осмотры»</p>` : ''}`;
+      ${rest.length ? `<p>Из открытых ${rest.join(', ')}</p>` : ''}
+      ${objects ? `<p>По осмотрам ждут бригаду ${objects} ${plural(objects, 'объект', 'объекта', 'объектов')}, вкладка «Осмотры»</p>` : ''}`;
   }
   const valveAsked = r => r.state === 'on_site' && pendingAsk(r, 'shutoff', 'shut').length > 0;
   const homesText = n => `${n.toLocaleString('ru-RU')} ${plural(n, 'квартира', 'квартиры', 'квартир')}`;
@@ -503,7 +503,7 @@
     return `<li data-k="${key}"><div class="what"><i style="background:${color}"></i><span>${head}<b>${label}</b> · ${items.length} ${plural(items.length, 'место', 'места', 'мест')} на одной ветке</span><small>ждут бригаду</small></div>
       ${why}<p class="meta">${esc(items.map(r => r.name).join(', '))} · ${[people && `${people} ${plural(people, 'житель', 'жителя', 'жителей')}`, ...from].filter(Boolean).join(', ')}. Скорее всего причина одна, выше по трубе: одна бригада на ветку решит все места сразу.</p>
       <div class="acts"><button data-pick="${key}" ${ui.pick === key ? 'disabled' : ''}>Бригада на ветку</button>
-        <button class="ok" data-ids="${key}" data-a="fixed">${fixLabel} везде</button></div>${picker(key)}${answer(key, people)}
+        <button class="quiet" data-ids="${key}" data-a="fixed">${fixLabel} везде, без бригады</button></div>${picker(key)}${answer(key, people)}
       ${done[key] ? `<p class="done">${done[key]}</p>` : ''}</li>`;
   }
 
@@ -512,7 +512,8 @@
     const where = r.system_kind === 'village_system' ? `кишлак ${r.name}` : `${r.name}, ${r.district}`;
     const from = r.sources.filter(s => s !== 'resident').map(s => SOURCE[s]);
     return `<li data-k="${r.id}"><div class="what"><i style="background:${r.state === 'fixed' ? 'var(--water)' : r.state === 'review' ? 'var(--ink)' : color}"></i><span>${head}<b>${label}</b> · ${esc(where)}</span><small>${crewState(r)}</small></div>
-      ${why}<p class="meta">${r.reporters ? `${r.reporters} ${plural(r.reporters, 'житель', 'жителя', 'жителей')} с ${hhmm(r.opened_at)}` : `с ${hhmm(r.opened_at)}`}${from.length ? ', ' + from.join(', ') : ''} · в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')} · ${homesText(r.households)}</p>
+      ${why}<p class="meta">${[`${r.reporters ? `${r.reporters} ${plural(r.reporters, 'житель', 'жителя', 'жителей')} с ` : 'с '}${hhmm(r.opened_at)}${from.length ? ', ' + from.join(', ') : ''}`,
+        r.subscribers && `в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')}`, r.state !== 'open' && homesText(r.households)].filter(Boolean).join(' · ')}</p>
       ${nearObjects(r)}${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
   }
 
@@ -525,7 +526,8 @@
     const open = rows.filter(r => r.state !== 'fixed');
     const people = open.reduce((s, r) => s + r.reporters, 0), review = open.filter(r => r.state === 'review').length;
     $('shift').innerHTML = shift(rows);
-    $('sub').textContent = open.length ? `${people} ${plural(people, 'житель написал', 'жителя написали', 'жителей написали')} в бот.${review ? ` ${review} ${plural(review, 'работа ждёт', 'работы ждут', 'работ ждут')} приёмки.` : ''} Сверху то, с чего начать.`
+    $('sub').textContent = open.length ? [people && `${people} ${plural(people, 'житель написал', 'жителя написали', 'жителей написали')} в бот.`,
+      review && `${review} ${plural(review, 'работа ждёт', 'работы ждут', 'работ ждут')} приёмки.`, 'Сверху то, с чего начать.'].filter(Boolean).join(' ')
       : 'Как только житель нажмёт в боте «Воды нет» или счётчик покажет падение давления, заявка появится здесь.';
     // no water and weak pressure from one branch, still waiting for a crew, most likely share one cause upstream: one card
     const waiting = open.filter(r => r.system_kind === 'city_zone' && r.state === 'open');
@@ -908,6 +910,8 @@
   // Case 3: field inspections. The training set ships with the case; the dispatcher reads it as a list,
   // a table or a map, asks the specialist for what a draft lacks and turns a fault into a job for a crew.
   const ISTATE = { ok: ['Исправен', 'var(--water)'], service: ['Требует обслуживания', 'var(--weak)'], repair: ['Требует ремонта', 'var(--dry)'] };
+  const FROM = { training: () => 'из учебного набора', web: r => `с телефона${r.inspector ? ', ' + r.inspector : ''}`, bot: r => `из бота бригады${r.inspector ? ', ' + r.inspector : ''}`,
+    repair: r => `после ремонта по заявке № ${r.incident_id}` };
   const PIN_COLOR = { repair: '#D23A2A', service: '#C9820A', ok: '#0A7F97' };
   const JOB_NOW = { open: 'заявка ждёт бригаду во вкладке «Заявки»', crew_sent: 'бригада едет', on_site: 'бригада на месте', review: 'бригада сдала работу, примите её во вкладке «Заявки»' };
   // objects this close to a complaint's zone show up on its card with their last inspection
@@ -970,6 +974,7 @@
     const where = r?.lat != null ? coords(r) : `${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}, точка из справочника`;
     return `<li data-o="${esc(o.code)}"><div class="what"><i style="background:${color}"></i><span><b>${esc(o.code)}</b> · ${esc(o.kind)}</span><small>${label}</small></div>
       <p class="meta">${esc(o.address)}${o.near ? ` · <span class="red">рядом ${esc(o.near)}</span>` : ''} · ${where}</p>
+      ${r ? `<p class="meta">Запись ${dmy(r.inspected_on) || 'без даты'}, ${esc(FROM[r.source]?.(r) || r.source)}</p>` : ''}
       ${r?.note && r.source !== 'repair' ? `<p class="said">${esc(r.note)}</p>` : ''}
       <p class="now">${esc(line)}</p>
       ${button ? `<div class="acts one">${button}</div>` : ''}
@@ -979,7 +984,7 @@
       <details ${insp.open === o.code ? 'open' : ''}><summary>Фото и история</summary>
         ${before ? `<div class="pair">${[before, r].map((w, i) => `<figure><a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} ремонта, объект ${esc(o.code)}"></a><figcaption>${i ? 'после' : 'до'}, ${dmy(w.inspected_on)}</figcaption></figure>`).join('')}</div>`
           : r?.photo ? `<a href="${esc(r.photo)}" target="_blank"><img class="big" src="${esc(r.photo)}" alt="Объект ${esc(o.code)}, ${esc(o.kind)}" loading="lazy"></a>` : '<p class="meta">Фото нет</p>'}
-        <ul class="hist">${(r ? [r, ...past] : []).map(x => `<li>${dmy(x.inspected_on) || 'без даты'} · ${ISTATE[x.state]?.[0] || 'состояние не указано'} · ${esc(x.inspector || 'специалист не указан')}${x.note ? `: ${esc(x.note)}` : ''}</li>`).join('')}</ul>
+        <ul class="hist">${(r ? [r, ...past] : []).map(x => `<li>${dmy(x.inspected_on) || 'без даты'} · ${ISTATE[x.state]?.[0] || 'состояние не указано'} · ${esc(FROM[x.source]?.(x) || x.source)}${x.note ? `: ${esc(x.note)}` : ''}</li>`).join('')}</ul>
         ${ready.length ? `<p class="meta">Осмотреть заново: ${ready.map(c => `<button type="button" class="more" data-iorder="${esc(o.code)}" data-crew="${esc(c.id)}">${esc(c.id)}</button>`).join(' ')}</p>` : ''}
         ${r?.missing.length ? `<p class="meta"><a href="inspect.html?id=${r.id}">Дополнить самому в форме</a></p>` : ''}
       </details></li>`;
