@@ -118,17 +118,20 @@ async function act(id: number, action: Action, body: Record<string, unknown>) {
 
   if (action === "return") {
     await log({ incident_id: id, crew_id: inc.crew_id, step: "returned", note });
-    await tellCrew(inc.crew_id, { ru: `Диспетчер вернул работу в ${place}: ${note}`, tg: `Диспетчер кори ${place}-ро баргардонд: ${note}` });
+    await tellCrew(inc.crew_id, {
+      ru: `Диспетчер вернул работу в ${place}.\nЧто поправить: ${note}\n\nПоправьте, затем снова «Работа закончена» и фото после.`,
+      tg: `Диспетчер кори ${place}-ро баргардонд.\nЧиро ислоҳ кардан: ${note}\n\nИслоҳ кунед, баъд боз «Кор тамом шуд» ва акси баъд аз кор.`,
+    });
     return json({ id, state: step.to, notified: 0 });
   }
   if (action === "accept") {
     await log({ incident_id: id, crew_id: inc.crew_id, step: "accepted" });
     if (planned.length) {
       await repaired(id, inc, planned);
-      await tellCrew(inc.crew_id, { ru: `Диспетчер принял работу в ${place}. Объект отмечен исправным.`, tg: `Диспетчер кори ${place}-ро қабул кард. Иншоот солим қайд шуд.` });
+      await tellCrew(inc.crew_id, { ru: `Работу в ${place} приняли, объект теперь в списке исправных. Спасибо, бригада.`, tg: `Кор дар ${place} қабул шуд, иншоот акнун дар қатори солимҳост. Ташаккур, бригада.` });
       return json({ id, state: step.to, notified: inc.zone_m ? await announceFixed(id, inc.system_id, message(action, "no_water", place, at)) : 0 });
     }
-    await tellCrew(inc.crew_id, { ru: `Диспетчер принял работу в ${place}. Жители получили фото «после».`, tg: `Диспетчер кори ${place}-ро қабул кард. Сокинон акси «баъд»-ро гирифтанд.` });
+    await tellCrew(inc.crew_id, { ru: `Работу в ${place} приняли, наряд закрыт. Спасибо, бригада, хорошо сделали.`, tg: `Кор дар ${place} қабул шуд, супориш баста шуд. Ташаккур, бригада, хуб кор кардед.` });
     return json({ id, state: step.to, notified: await announceFixed(id, inc.system_id, message(action, inc.kind, place, at)) });
   }
   if (action === "crew") {

@@ -423,7 +423,8 @@
 
   function work(r) {
     if (!r.crew_id && !r.work.length) return '';
-    const facts = [r.cause && `<b>${CAUSE[r.cause]}</b>`, r.eta && `воду обещали к ${hhmm(r.eta)}`, r.zone_m && ZONE[r.zone_m],
+    const said = r.cause === 'other' && r.work.filter(w => w.step === 'cause').at(-1)?.note;
+    const facts = [r.cause && `<b>${esc(said || CAUSE[r.cause])}</b>`, r.eta && `воду обещали к ${hhmm(r.eta)}`, r.zone_m && ZONE[r.zone_m],
       r.arrived_m != null && (r.arrived_m > FAR_M ? `<b class="far">отметка в ${(r.arrived_m / 1000).toFixed(1)} км от точки</b>` : `отметка в ${r.arrived_m} м от точки`)].filter(Boolean);
     const last = step => r.work.filter(w => w.step === step && w.photo).at(-1);
     const pair = r.state === 'review' || r.state === 'fixed' ? [last('before') || last('found'), last('after')] : [];
