@@ -22,6 +22,17 @@
   .err { margin-top: 10px; color: var(--dry); }
   ul { list-style: none; padding: 0; margin-top: 16px; }
   li { padding: 14px 0; border-top: 1px solid var(--line); }
+  #list > li { margin-bottom: 10px; padding: 14px 16px 16px 12px; border: 0; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+  #list > li .work li:first-child, #list > li ol.sent li:first-child { border-top: 0; }
+  .fold { margin: 10px 0 0 20px; }
+  .fold summary { cursor: pointer; color: var(--water); font-size: 14px; font-weight: 500; }
+  .fold .work { margin-left: 0; }
+  button { transition: transform .1s, opacity .15s, background-color .15s; }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button.busy { opacity: .55; pointer-events: none; cursor: progress; }
+  .chips.pick { animation: drop .2s cubic-bezier(.2, .7, .2, 1); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+  @media (prefers-reduced-motion: reduce) { button, .chips.pick { transition: none; animation: none; } button:active:not(:disabled) { transform: none; } }
   li:first-child { border-top: 0; }
   .what { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: baseline; }
   .what i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
@@ -98,6 +109,7 @@
   .chips.pick button { min-height: 44px; }
   .work { margin: 8px 0 0 20px; font-size: 14px; color: var(--ink2); }
   .work p { margin-top: 4px; }
+  .work a { color: var(--water); }
   .work b { font-weight: 600; color: var(--ink); }
   .work .far, .work b.far { color: var(--weak); }
   .work .acts { margin-left: 0; }
@@ -344,10 +356,11 @@
   const CAUSE = { pipe_burst: 'порыв трубы', joint_leak: 'течь на стыке или задвижке', blockage: 'засор', pump_stopped: 'встал насос',
     no_power: 'нет света на насосной', dig_damage: 'трубу повредили при раскопке', other: 'другая поломка' };
   const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', taken: 'принял наряд', arrived: 'отметились на месте', before: 'фото до работ', cause: 'причина',
-    eta: 'срок', photo: 'фото', hold: 'отложили работу', resumed: 'продолжили работу', shutoff: 'просят перекрыть узел', shut: 'узел перекрыт', note: 'пишет', voice: 'голосовое', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям', told: 'написал жителям' };
+    eta: 'срок', photo: 'фото', hold: 'отложили работу', resumed: 'продолжили работу', shutoff: 'просят перекрыть узел', shut: 'узел перекрыт', note: 'пишет', voice: 'голосовое', moved: 'поломка в другом месте', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям', told: 'написал жителям' };
   const ACTOR = { told: 'Бот', assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер', shut: 'Диспетчер' };
   const SOURCE = { meter: 'по счётчику давления', operator: 'со звонка', crew: 'нашла бригада' };
-  const ZONE = { 50: 'перекрыт один дом', 150: 'перекрыт квартал', 400: 'перекрыта улица' };
+  const ZONE = { 150: 'перекрыта часть зоны', 600: 'перекрыта вся зона', 2000: 'перекрыто больше зоны' };
+  const WIDE_M = 2000;
   const RETURN_REASONS = ['Нет фото после работ', 'Всё ещё течёт', 'Не то место'];
   const ANSWERS = ['Заявку приняли, бригада уже едет.', 'Знаем об этой аварии, работаем. Напишем, как будет срок.',
     'Починили, вода пойдёт в течение часа. Если не пошла, нажмите «Воды нет».', 'Пришлите, пожалуйста, фото поближе и точный адрес.',
@@ -399,7 +412,9 @@
     const block = (ws, title) => `<p><b class="far">${title}</b>, ${hhmm(ws[0].at)}</p>` + ws.map(w => `${w.note ? `<p>${esc(w.note)}</p>` : ''}
       ${w.photo ? `<a href="${esc(w.photo)}" target="_blank"><img class="ask" src="${esc(w.photo)}" alt="${title}, ${hhmm(w.at)}"></a>` : ''}${w.voice ? `<audio controls preload="none" src="${esc(w.voice)}"></audio>` : ''}`).join('');
     const valve = pendingAsk(r, 'shutoff', 'shut'), hold = pendingAsk(r, 'hold', 'resumed');
-    return (valve.length ? block(valve, 'Бригада просит перекрыть узел') + `<div class="acts one"><button class="ok" data-id="${r.id}" data-a="shut">Узел перекрыт, сказать бригаде</button></div>` : '')
+    const wide = r.zone_m === WIDE_M && !localStorage.getItem(`wide:${r.id}`)
+      ? `<p><b class="far">Перекрыто больше зоны</b>: жителям ${esc(r.name)} бот написал, соседним зонам нет.</p><div class="acts one"><button class="ok" data-wide="${r.id}">Сообщить району ${esc(r.district)}</button></div>` : '';
+    return wide + (valve.length ? block(valve, 'Бригада просит перекрыть узел') + `<div class="acts one"><button class="ok" data-id="${r.id}" data-a="shut">Узел перекрыт, сказать бригаде</button></div>` : '')
       + (hold.length ? block(hold, 'Бригада отложила работу') : '');
   }
 
@@ -421,10 +436,13 @@
       <p class="track">${w ? `<b>${TRACK[last][1]}</b> ${hhmm(w.at)}` : ''}${next >= 0 ? `${w ? ' · ' : ''}дальше: <span class="now">${TRACK[next][1]}</span>` : ''}</p>`;
   }
 
-  function work(r) {
+  function work(r, part = 'all') {
     if (!r.crew_id && !r.work.length) return '';
+    if (part === 'log') return r.work.length ? `<div class="work">${workLog(r)}</div>` : '';
     const said = r.cause === 'other' && r.work.filter(w => w.step === 'cause').at(-1)?.note;
-    const facts = [r.cause && `<b>${esc(said || CAUSE[r.cause])}</b>`, r.eta && `воду обещали к ${hhmm(r.eta)}`, r.zone_m && ZONE[r.zone_m],
+    const moved = r.work.filter(w => w.step === 'moved').at(-1);
+    const facts = [moved && `<b class="far">чинят в другом месте: ${esc(moved.note || '')}</b>${/от адреса заявки$/.test(moved.note || '') && r.zone_lat != null ? ` <a href="https://www.openstreetmap.org/?mlat=${r.zone_lat}&mlon=${r.zone_lng}#map=17/${r.zone_lat}/${r.zone_lng}" target="_blank" rel="noopener">на карте</a>` : ''}`,
+      r.cause && `<b>${esc(said || CAUSE[r.cause])}</b>`, r.eta && `воду обещали к ${hhmm(r.eta)}`, r.zone_m && ZONE[r.zone_m],
       r.arrived_m != null && (r.arrived_m > FAR_M ? `<b class="far">отметка в ${(r.arrived_m / 1000).toFixed(1)} км от точки</b>` : `отметка в ${r.arrived_m} м от точки`)].filter(Boolean);
     const last = step => r.work.filter(w => w.step === step && w.photo).at(-1);
     const pair = r.state === 'review' || r.state === 'fixed' ? [last('before') || last('found'), last('after')] : [];
@@ -436,9 +454,13 @@
       ${asks(r)}
       ${pair.some(Boolean) ? `<div class="pair">${pair.map((w, i) => `<figure>${w ? `<a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} работ"></a>` : '<span>нет фото</span>'}<figcaption>${i ? 'после' : 'до'}${w ? ', ' + hhmm(w.at) : ''}</figcaption></figure>`).join('')}</div>` : ''}
       ${votes ? `<p>Жители после приёмки: ${r.confirmed_yes} «вода есть», ${r.confirmed_no} «воды нет»</p>` : ''}
-      ${r.work.length ? `<details data-open="w${r.id}"><summary>Ход работ, ${r.work.length} ${plural(r.work.length, 'запись', 'записи', 'записей')}</summary><ol class="log">${r.work.map(entry).join('')}</ol>
-        ${['crew_sent', 'on_site'].includes(r.state) ? `<button type="button" class="link" data-id="${r.id}" data-a="fixed">${(KIND[r.kind] || [, , 'Закрыть'])[2]}, без отчёта бригады</button>` : ''}</details>` : ''}
+      ${part === 'all' ? workLog(r) : ''}
     </div>`;
+  }
+
+  function workLog(r) {
+    return `${r.work.length ? `<details data-open="w${r.id}"><summary>Ход работ, ${r.work.length} ${plural(r.work.length, 'запись', 'записи', 'записей')}</summary><ol class="log">${r.work.map(entry).join('')}</ol>
+        ${['crew_sent', 'on_site'].includes(r.state) ? `<button type="button" class="link" data-id="${r.id}" data-a="fixed">${(KIND[r.kind] || [, , 'Закрыть'])[2]}, без отчёта бригады</button>` : ''}</details>` : ''}`;
   }
 
   // a small map of the spot from OpenStreetMap tiles, the spot in the middle
@@ -492,7 +514,7 @@
           <textarea data-note="${r.id}" placeholder="Что поправить, бригада получит это в боте">${esc(ui.note[r.id] || '')}</textarea>
           <div class="acts one"><button data-id="${r.id}" data-a="return">Отправить бригаде</button></div></div>` : ''}`;
     }
-    if (r.state === 'open') return `<div class="acts"><button data-pick="${r.id}" ${ui.pick === String(r.id) ? 'disabled' : ''}>Отправить бригаду</button>
+    if (r.state === 'open') return `<div class="acts"><button data-pick="${r.id}" aria-expanded="${ui.pick === String(r.id)}">${ui.pick === String(r.id) ? 'Выберите бригаду' : 'Отправить бригаду'}</button>
       <button class="quiet" data-id="${r.id}" data-a="fixed">${fixLabel}, без бригады</button></div>${picker(String(r.id))}`;
     return '';
   }
@@ -543,7 +565,7 @@
     const from = [...new Set(items.flatMap(r => r.sources))].map(s => SOURCE[s]).filter(Boolean);
     return `<li data-k="${key}"><div class="what"><i style="background:${color}"></i><span>${head}<b>${label}</b> · ${items.length} ${plural(items.length, 'место', 'места', 'мест')} на одной ветке</span><small>ждут бригаду</small></div>
       ${why}<p class="meta">${esc(items.map(r => r.name).join(', '))} · ${[people && `${people} ${plural(people, 'житель', 'жителя', 'жителей')}`, ...from].filter(Boolean).join(', ')}. Скорее всего причина одна, выше по трубе: одна бригада на ветку решит все места сразу.</p>
-      <div class="acts"><button data-pick="${key}" ${ui.pick === key ? 'disabled' : ''}>Бригада на ветку</button>
+      <div class="acts"><button data-pick="${key}" aria-expanded="${ui.pick === key}">${ui.pick === key ? 'Выберите бригаду' : 'Бригада на ветку'}</button>
         <button class="quiet" data-ids="${key}" data-a="fixed">${fixLabel} везде, без бригады</button></div>${picker(key)}${answer(key, people)}
       ${done[key] ? `<p class="done">${done[key]}</p>` : ''}</li>`;
   }
@@ -555,10 +577,18 @@
     return `<li data-k="${r.id}"><div class="what"><i style="background:${r.state === 'fixed' ? 'var(--water)' : r.state === 'review' ? 'var(--ink)' : color}"></i><span>${head}<b>${label}</b> · ${esc(where)}</span><small>${crewState(r)}</small></div>
       ${why}<p class="meta">${[`${r.reporters ? `${r.reporters} ${plural(r.reporters, 'житель', 'жителя', 'жителей')} с ` : 'с '}${hhmm(r.opened_at)}${from.length ? ', ' + from.join(', ') : ''}`,
         r.state === 'open' && r.subscribers && `в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')}`, r.state !== 'open' && homesText(r.households)].filter(Boolean).join(' · ')}</p>
-      ${nearObjects(r)}${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
+      ${['crew_sent', 'on_site'].includes(r.state)
+        ? `${work(r, 'head')}${actions(r, fixLabel)}<details class="fold" data-open="f${r.id}"><summary>Жалобы и ход работ</summary>${evidence(r)}${work(r, 'log')}${answer(String(r.id), r.reporters)}</details>`
+        : `${nearObjects(r)}${evidence(r)}${work(r)}${actions(r, fixLabel)}${answer(String(r.id), r.reporters)}`}
+      ${done[r.id] ? `<p class="done">${done[r.id]}</p>` : ''}</li>`;
   }
 
+  let lastRows = [];
+  // a change only on screen (a picker opened, more shown) draws from what is loaded, without waiting for the server
+  const redraw = () => { lastDrawn = ''; draw(lastRows); };
+
   function draw(rows) {
+    lastRows = rows;
     const sig = JSON.stringify([rows, ui, crews, done]);
     // redrawing would stop a voice message that is playing and reset open details
     if (sig === lastDrawn || [...document.querySelectorAll('#list audio')].some(a => !a.paused)) return;
@@ -611,9 +641,15 @@
   $('list').addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.pick) { ui.pick = b.dataset.pick; return load(); }
-    if (b.dataset.more) { ui.more[b.dataset.more] = true; return load(); }
-    if (b.dataset.nearopen) { ui.near = b.dataset.nearopen; lastDrawn = ''; return load(); }
+    if (b.dataset.pick) { ui.pick = ui.pick === b.dataset.pick ? null : b.dataset.pick; return redraw(); }
+    if (b.dataset.wide) return noticeFor(lastRows.find(r => r.id === Number(b.dataset.wide)));
+    if (b.dataset.more) { ui.more[b.dataset.more] = true; return redraw(); }
+    if (b.dataset.nearopen) { ui.near = b.dataset.nearopen; return redraw(); }
+    // a press that goes to the server shows it is on its way until the list redraws
+    if (b.matches('[data-a], [data-send], [data-iorder], [data-junk]')) {
+      b.classList.add('busy');
+      if (b.closest('.acts')) b.textContent = 'Отправляю…';
+    }
     if (b.dataset.iorder) {
       b.disabled = true;
       const body = await post({ action: 'inspect_order', object: b.dataset.iorder, crew: b.dataset.crew });
@@ -808,6 +844,7 @@
     'Вода по новому графику': 'Вода будет подаваться с 06:00 до 09:00 и с 18:00 до 22:00.',
     'Слабый напор ожидается': 'На верхних этажах напора может не хватать. Наберите запас до 18:00.',
     'Кипятите воду': 'После ремонта трубы вода может быть грязной. Кипятите воду для питья и готовки, пока проба не будет в норме.',
+    'Авария на сети': 'Авария на сети, бригада уже работает. Когда вода пойдёт, бот напишет.',
     'Другое': '',
   };
   const midnight = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
@@ -855,6 +892,15 @@
         return `<button type="button" class="${cls}" data-date="${t}" ${d < TODAY ? 'disabled' : ''}>${i + 1}</button>`;
       }).join('');
     $('nCalHint').textContent = notice.picking ? 'Теперь нажмите день, когда закончат' : 'Нажмите день начала, потом день окончания';
+  }
+
+  // a shutoff wider than the zone: the notice tab opens with the district and the crew's time already in
+  function noticeFor(r) {
+    notice.kind = 'Авария на сети'; notice.from = r.id; notice.districts = new Set([r.district]); notice.zones = new Set();
+    $('nText').value = `Авария на сети в ${r.name}, бригада уже работает.${r.eta ? ` Воду обещают к ${hhmm(r.eta)}.` : ''} Когда вода пойдёт, бот напишет.`;
+    drawNotice();
+    document.querySelector('.tabs [data-v="notice"]').click();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function drawNotice() {
@@ -939,6 +985,7 @@
     const body = res ? await res.json().catch(() => ({})) : { error: 'Нет связи с сервером, нажмите ещё раз' };
     $('nSend').disabled = false;
     if (res?.status === 401) return logout('PIN больше не подходит, введите новый');
+    if (!body.error && notice.from) { localStorage.setItem(`wide:${notice.from}`, '1'); notice.from = null; lastDrawn = ''; }
     $('nSent').textContent = body.error || `Отправлено: ${body.label}. Бот написал ${body.notified} ${plural(body.notified, 'жителю', 'жителям', 'жителям')}, на карте объявление уже видно.`;
     $('nSent').hidden = false;
     loadNotices();

@@ -7,7 +7,9 @@ const BOT = "ob_hast_bot";
 // marking arrival farther than this from the place on record is shown to the dispatcher
 const NEAR_M = 500;
 const FOUND_WITHIN_M = 3000;
-const ZONES_M = [0, 50, 150, 400];
+// how much was shut off, as a radius for the city map: none, part of the zone, the whole zone, more than the zone
+const ZONES_M = [0, 150, 600, 2000];
+const WIDE_M = 2000;
 const ETA_HOURS = [1, 3, 6];
 // "tomorrow morning" means 10:00 Dushanbe time (UTC+5)
 const MORNING_UTC = 5;
@@ -38,6 +40,11 @@ const T = {
     badCode: "Ссылка не подошла. Попросите ссылку бригады у диспетчера.",
     free: "Нарядов нет. Новый придёт сюда, а если по дороге видите поломку, нажмите «Нашли поломку».",
     here: "Я на месте", hereNoGeo: "На месте, без геолокации", found: "Нашли поломку", done: "Работа закончена", changeEta: "Сменить срок", changeCause: "Сменить причину", team: "Состав бригады",
+    moved: "Поломка в другом месте",
+    askMoved: "Где на самом деле поломка? Отправьте точку кнопкой внизу или напишите адрес.",
+    movedOk: (where: string) => `Записали: работаете ${where}. Диспетчер это видит, жители зоны получают сообщения как раньше.`,
+    movedAt: (m: number) => `в ${m >= 1000 ? (m / 1000).toFixed(1) + " км" : m + " м"} от адреса заявки`,
+    movedAddr: (a: string) => `по адресу: ${a}`,
     need: "Сообщить диспетчеру", resume: "Продолжаем работу", askNeed: "Что сообщить диспетчеру?",
     needs: { shutoff: "Нужно перекрыть узел", hold: "Откладываем работу" } as Record<Ask, string>,
     askNeedNote: { shutoff: "Какой узел и где? Нужно фото, к нему текст или голосовое. Всё отправили: «Готово».", hold: "Почему откладываете и до когда? Нужно фото, к нему текст или голосовое. Всё отправили: «Готово»." } as Record<Ask, string>,
@@ -62,7 +69,8 @@ const T = {
     far: (m: number) => `Вы в ${m >= 1000 ? (m / 1000).toFixed(1) + " км" : m + " м"} от точки. Отметку записали, диспетчер увидит расстояние.`,
     already: "Отметка о прибытии уже есть.",
     askCause: "Что сломалось?", askZone: "Что перекрыли?",
-    zone: { 0: "Воду не перекрывали", 50: "Один дом", 150: "Квартал", 400: "Улицу или больше" } as Record<number, string>,
+    zone: { 0: "Воду не перекрывали", 150: "Часть зоны: дом или квартал", 600: "Всю зону", 2000: "Больше зоны: соседние или весь район" } as Record<number, string>,
+    toldWide: "Перекрыто больше зоны: диспетчер получил это и сообщит соседним зонам сам.",
     noShut: "Записали, воду не перекрывали. По ходу шлите фото, голосовые и текст. Закончили: «Работа закончена».",
     askEta: "Когда будет вода?",
     hours: (h: number) => `Через ${h} ${h === 1 ? "час" : h < 5 ? "часа" : "часов"}`,
@@ -92,6 +100,11 @@ const T = {
     badCode: "Пайванд дуруст нест. Пайванди бригадаро аз диспетчер пурсед.",
     free: "Супориш нест. Супориши нав ба ин ҷо меояд. Агар дар роҳ вайрониро бинед, «Вайронӣ ёфтем»-ро пахш кунед.",
     here: "Ман дар ҷой", hereNoGeo: "Дар ҷой, бе ҷойгиршавӣ", found: "Вайронӣ ёфтем", done: "Кор тамом шуд", changeEta: "Иваз кардани мӯҳлат", changeCause: "Иваз кардани сабаб", team: "Ҳайати бригада",
+    moved: "Вайронӣ дар ҷои дигар",
+    askMoved: "Вайронӣ дар асл дар куҷост? Нуқтаро бо тугмаи поён фиристед ё суроғаро нависед.",
+    movedOk: (where: string) => `Навиштем: шумо ${where} кор мекунед. Диспетчер мебинад, сокинони минтақа паёмҳоро мисли пештара мегиранд.`,
+    movedAt: (m: number) => `${m >= 1000 ? (m / 1000).toFixed(1) + " км" : m + " м"} дуртар аз суроғаи дархост`,
+    movedAddr: (a: string) => `дар суроғаи: ${a}`,
     need: "Ба диспетчер хабар", resume: "Корро идома медиҳем", askNeed: "Ба диспетчер чӣ хабар диҳем?",
     needs: { shutoff: "Гиреҳро бастан лозим", hold: "Корро мавқуф мегузорем" } as Record<Ask, string>,
     askNeedNote: { shutoff: "Кадом гиреҳ ва дар куҷо? Акс лозим, бо он матн ё овоз. Ҳамаашро фиристодед: «Тайёр».", hold: "Чаро мавқуф мегузоред ва то кай? Акс лозим, бо он матн ё овоз. Ҳамаашро фиристодед: «Тайёр»." } as Record<Ask, string>,
@@ -116,7 +129,8 @@ const T = {
     far: (m: number) => `Шумо ${m >= 1000 ? (m / 1000).toFixed(1) + " км" : m + " м"} аз нуқта дуред. Қайд шуд, диспетчер масофаро мебинад.`,
     already: "Қайди расидан аллакай ҳаст.",
     askCause: "Чӣ вайрон шуд?", askZone: "Чиро бастед?",
-    zone: { 0: "Обро набастем", 50: "Як хона", 150: "Маҳалла", 400: "Кӯча ё бештар" } as Record<number, string>,
+    zone: { 0: "Обро набастем", 150: "Қисми минтақа: хона ё маҳалла", 600: "Тамоми минтақа", 2000: "Бештар аз минтақа: ҳамсояҳо ё тамоми ноҳия" } as Record<number, string>,
+    toldWide: "Бештар аз минтақа баста шуд: диспетчер инро гирифт ва ба минтақаҳои ҳамсоя худаш хабар медиҳад.",
     noShut: "Навиштем, обро набастед. Дар ҷараён акс, овоз ва матн фиристед. Тамом шуд: «Кор тамом шуд».",
     askEta: "Об кай мешавад?",
     hours: (h: number) => `Баъд аз ${h} соат`,
@@ -142,7 +156,7 @@ const T = {
 };
 
 const pick = (lang: Lang): L => (lang === "tg" ? "tg" : "ru");
-type Button = "here" | "hereNoGeo" | "found" | "done" | "changeEta" | "changeCause" | "team" | "need" | "resume" | "askSent" | "back";
+type Button = "moved" | "here" | "hereNoGeo" | "found" | "done" | "changeEta" | "changeCause" | "team" | "need" | "resume" | "askSent" | "back";
 type Stage = "take" | "go" | "before" | "cause" | "after";
 const is = (text: string, key: Button) => T.ru[key] === text || T.tg[key] === text;
 const say = (chat: number, text: string, markup?: unknown) => tg("sendMessage", { chat_id: chat, text, reply_markup: markup });
@@ -173,7 +187,7 @@ function keyboard(m: Member, lang: Lang, job: Job | null, held = false) {
   // Telegram on a computer cannot send a location, so the lead can mark arrival without one and the dispatcher sees that
   if (job?.state === "crew_sent") return { keyboard: [[{ text: t.here, request_location: true }], [t.hereNoGeo], [t.found, inspect]], resize_keyboard: true };
   if (job?.state === "on_site" && held) return { keyboard: [[t.resume], [t.need]], resize_keyboard: true };
-  if (job?.state === "on_site") return { keyboard: [[t.done], [t.changeEta, t.changeCause], [t.need]], resize_keyboard: true };
+  if (job?.state === "on_site") return { keyboard: [[t.done], [t.changeEta, t.changeCause], [t.moved, t.need]], resize_keyboard: true };
   return { keyboard: [[t.found, inspect], [t.team]], resize_keyboard: true };
 }
 
@@ -249,7 +263,7 @@ const askCause = (m: Member, lang: Lang, id: number) =>
 const askZone = (m: Member, lang: Lang, id: number) => {
   const t = T[pick(lang)];
   const button = (z: number) => [t.zone[z], `z:${id}:${z}`] as [string, string];
-  return say(m.chat_id, t.askZone, inline([[button(0)], ZONES_M.filter(Boolean).map(button)]));
+  return say(m.chat_id, t.askZone, inline(ZONES_M.map((n) => [button(n)])));
 };
 const askEta = (m: Member, lang: Lang, id: number) => {
   const t = T[pick(lang)];
@@ -383,6 +397,7 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
   const job = await activeJob(m.crew_id);
   if (!job) return showJob(m, lang);
   if (job.state === "review") return say(m.chat_id, t.waitReview, keyboard(m, lang, job));
+  if (awaiting === "moved" && job.state === "on_site") return moved(m, lang, job, msg);
   const leadAction = msg.location || ["hereNoGeo", "done", "changeEta", "changeCause", "need", "resume", "back"].some((k) => is(text, k as Button));
   if (leadAction && m.role !== "lead") return say(m.chat_id, t.leadOnly);
   if (msg.location || is(text, "hereNoGeo")) {
@@ -390,6 +405,10 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
     return arrive(m, lang, job, msg.location ? { lat: msg.location.latitude, lng: msg.location.longitude } : null);
   }
   if (job.state !== "on_site") return m.role === "lead" ? showJob(m, lang) : say(m.chat_id, t.notStarted);
+  if (is(text, "moved") && m.role === "lead") {
+    await setAwaiting(m, "moved");
+    return say(m.chat_id, t.askMoved, { keyboard: [[{ text: t.moved, request_location: true }], [t.back]], resize_keyboard: true, one_time_keyboard: true });
+  }
   if (awaiting.startsWith("why:")) {
     if (!msg.text || msg.text.startsWith("/")) return say(m.chat_id, t.askWhy);
     await entry(m, job.id, "cause", { note: `${CAUSE.ru.other}: ${msg.text.slice(0, 300)}` });
@@ -465,7 +484,7 @@ export async function onCrewCallback(m: Member, lang: Lang, type: string, value:
     await entry(m, id, "eta", { note: eta.toISOString() });
     const sent = await notify(job.systems.id, diagnosed(job.systems.name, job.cause, eta, Boolean(job.eta)));
     await log({ incident_id: id, step: "told", note: `причина и срок: ${sent}` });
-    return say(m.chat_id, t.told(sent), keyboard(m, lang, job));
+    return say(m.chat_id, job.zone_m === WIDE_M ? `${t.told(sent)}\n\n${t.toldWide}` : t.told(sent), keyboard(m, lang, job));
   }
 }
 
@@ -477,5 +496,23 @@ async function afterCause(m: Member, lang: Lang, job: Job) {
   if (!job.eta) return askEta(m, lang, job.id);
   const sent = await notify(job.systems.id, diagnosed(job.systems.name, job.cause!, new Date(job.eta), true));
   await log({ incident_id: job.id, step: "told", note: `причина и срок: ${sent}` });
-  return say(m.chat_id, t.told(sent), keyboard(m, lang, job));
+  return say(m.chat_id, job.zone_m === WIDE_M ? `${t.told(sent)}\n\n${t.toldWide}` : t.told(sent), keyboard(m, lang, job));
+}
+
+// the crew found the real break somewhere else: the job stays with the zone's residents, the work point moves
+async function moved(m: Member, lang: Lang, job: Job, msg: Record<string, any>) {
+  const t = T[pick(lang)], text: string = msg.text ?? "";
+  if (is(text, "back")) { await setAwaiting(m, null); return say(m.chat_id, t.backToWork, keyboard(m, lang, job)); }
+  if (msg.location) {
+    const { latitude: lat, longitude: lng } = msg.location, far = metres(lat, lng, job.systems.lat, job.systems.lng);
+    await must(db.from("incidents").update({ zone_lat: lat, zone_lng: lng }).eq("id", job.id));
+    await entry(m, job.id, "moved", { lat, lng, note: `${far} м от адреса заявки` });
+    await setAwaiting(m, null);
+    return say(m.chat_id, t.movedOk(t.movedAt(far)), keyboard(m, lang, job));
+  }
+  if (!text || text.startsWith("/")) return say(m.chat_id, t.askMoved);
+  const where = text.slice(0, 300);
+  await entry(m, job.id, "moved", { note: where });
+  await setAwaiting(m, null);
+  return say(m.chat_id, t.movedOk(t.movedAddr(where)), keyboard(m, lang, job));
 }
