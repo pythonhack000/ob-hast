@@ -150,6 +150,21 @@
   a.new { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 500; text-decoration: none; }
   #iMap { height: 380px; margin-top: 12px; border-radius: 4px; background: #E3EEF0; }
   #iMap .pin { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .35); cursor: pointer; }
+  .imap { display: grid; grid-template-columns: 1fr 320px; gap: 12px; margin-top: 12px; align-items: start; }
+  .imap #iMap { margin-top: 0; }
+  #iCard { padding: 12px 14px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 14px; line-height: 1.4; }
+  @media (max-width: 760px) { .imap { grid-template-columns: 1fr; } #iMap { height: 300px; } }
+  .pcard img { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 4px; margin-bottom: 8px; }
+  .pcard p { margin: 4px 0 0; }
+  .pcard .ptitle { margin-top: 0; font-size: 15px; }
+  .pcard .pstate { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+  .pcard .pstate i { width: 10px; height: 10px; border-radius: 50%; }
+  .pcard .red { color: var(--dry); font-weight: 500; }
+  .pcard .now { margin-top: 8px; font-weight: 600; }
+  .pcard .acts { margin-top: 8px; }
+  .pcard .acts button { width: 100%; height: 40px; }
+  .pcard .chips { margin-top: 8px; }
+  .pcard .more { margin-top: 8px; }
   #iMap .pin.on { width: 24px; height: 24px; box-shadow: 0 0 0 2px var(--ink); }
   .c-repair { color: var(--dry); } .c-service { color: var(--weak); } .c-ok { color: var(--water); } .c-none { color: var(--ink3); }
   #iBody .now { margin: 6px 0 0 20px; font-weight: 500; }
@@ -213,7 +228,7 @@
     <h1 id="iTitle">Загружаем осмотры</h1>
     <p class="note" id="iSub"></p>
     <div class="bar"><span class="meta">Цвет точки: <b class="c-repair">ремонт</b> · <b class="c-service">обслуживание</b> · <b class="c-ok">исправен</b> · <b class="c-none">нет данных</b></span><a class="new" href="inspect.html">Новый осмотр</a></div>
-    <div id="iMap"></div>
+    <div class="imap"><div id="iMap"></div><aside id="iCard"></aside></div>
     <ul id="iBody"></ul>
     <details class="journal"><summary id="iJournal">Журнал осмотров</summary><div id="iTable"></div></details>
     <div class="exports"><button type="button" data-x="csv">Таблица для Excel</button><button type="button" data-x="geojson">GeoJSON для ГИС</button><button type="button" data-x="report">Отчёт для печати</button></div>
@@ -949,6 +964,10 @@
     $('iTitle').textContent = need ? `${need} из ${now.length} объектов ждут ремонта или обслуживания` : `Все ${now.length} объектов исправны или уже в работе`;
     $('iSub').textContent = [gaps && `${gaps} ${plural(gaps, 'запись неполная', 'записи неполные', 'записей неполные')}`, busy && `${busy} на ремонте`, 'Учебные данные кейса, объекты вымышлены']
       .filter(Boolean).join('. ') + '.';
+    // the card next to the map starts on the most urgent object, so it is never empty
+    if (!now.some(x => x.o.code === insp.open)) insp.open = now[0]?.o.code ?? null;
+    const picked = now.find(x => x.o.code === insp.open);
+    $('iCard').innerHTML = picked ? pinCard(picked) : '';
     $('iBody').innerHTML = now.map(inspItem).join('');
     $('iJournal').textContent = `Журнал осмотров: ${insp.rows.length} ${plural(insp.rows.length, 'запись', 'записи', 'записей')}, с датой, специалистом, координатами и фото`;
     $('iTable').innerHTML = inspTable(insp.rows);
@@ -967,9 +986,35 @@
     return ['Исправен, делать ничего не нужно', ''];
   }
 
+  // the one button of an object, the crews to pick after it, and what the last press did; the list and the map card share it
+  function inspActions(o, r) {
+    const [, button] = nextStep(r);
+    return `${button ? `<div class="acts one">${button}</div>` : ''}
+      ${insp.pick === r?.id ? `<div class="chips">${crews.filter(c => c.lead).map(c => `<button type="button" data-ijob="${r.id}" data-crew="${esc(c.id)}"><b>${esc(c.id)}</b> ${esc(c.lead.split(' ')[0])}, ${c.jobs.length ? `${c.jobs.length} ${plural(c.jobs.length, 'наряд', 'наряда', 'нарядов')}` : 'свободна'}</button>`).join('')}
+        <button type="button" data-ijob="${r.id}">Без бригады, в «Заявки»</button></div>` : ''}
+      ${insp.said[o.code] ? `<p class="done">${esc(insp.said[o.code])}</p>` : ''}`;
+  }
+
+  // the card over a pin: what the object is, its photo, where its record came from and what to do next
+  function pinCard({ o, r }) {
+    const [label, color] = r && ISTATE[r.state] || [r ? 'Состояние не указано' : 'Нет данных', 'var(--ink3)'];
+    const [line] = nextStep(r);
+    return `<div class="pcard" data-o="${esc(o.code)}">
+      ${r?.photo ? `<a href="${esc(r.photo)}" target="_blank"><img src="${esc(r.photo)}" alt="Объект ${esc(o.code)}, ${esc(o.kind)}"></a>` : ''}
+      <p class="ptitle"><b>${esc(o.code)}</b> · ${esc(o.kind)}</p>
+      <p class="pstate"><i style="background:${color}"></i>${label}</p>
+      <p class="meta">${esc(o.address)}${o.near ? `<br><span class="red">рядом ${esc(o.near)}</span>` : ''}</p>
+      ${r?.note && r.source !== 'repair' ? `<p>${esc(r.note)}</p>` : ''}
+      ${r ? `<p class="meta">Запись ${dmy(r.inspected_on) || 'без даты'}, ${esc(FROM[r.source]?.(r) || r.source)}</p>` : ''}
+      <p class="now">${esc(line)}</p>
+      ${inspActions(o, r)}
+      <button type="button" class="more" data-ilist="${esc(o.code)}">История и все фото</button>
+    </div>`;
+  }
+
   function inspItem({ o, r, past }) {
     const [label, color] = r && ISTATE[r.state] || [r ? 'Состояние не указано' : 'Нет данных', 'var(--ink3)'];
-    const [line, button] = nextStep(r), ready = crews.filter(c => c.lead);
+    const [line] = nextStep(r), ready = crews.filter(c => c.lead);
     const before = r?.source === 'repair' ? past.find(x => x.incident_id === r.incident_id && x.photo) : null;
     const where = r?.lat != null ? coords(r) : `${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}, точка из справочника`;
     return `<li data-o="${esc(o.code)}"><div class="what"><i style="background:${color}"></i><span><b>${esc(o.code)}</b> · ${esc(o.kind)}</span><small>${label}</small></div>
@@ -977,11 +1022,8 @@
       ${r ? `<p class="meta">Запись ${dmy(r.inspected_on) || 'без даты'}, ${esc(FROM[r.source]?.(r) || r.source)}</p>` : ''}
       ${r?.note && r.source !== 'repair' ? `<p class="said">${esc(r.note)}</p>` : ''}
       <p class="now">${esc(line)}</p>
-      ${button ? `<div class="acts one">${button}</div>` : ''}
-      ${insp.pick === r?.id ? `<div class="chips">${ready.map(c => `<button type="button" data-ijob="${r.id}" data-crew="${esc(c.id)}"><b>${esc(c.id)}</b> ${esc(c.lead.split(' ')[0])}, ${c.jobs.length ? `${c.jobs.length} ${plural(c.jobs.length, 'наряд', 'наряда', 'нарядов')}` : 'свободна'}</button>`).join('')}
-        <button type="button" data-ijob="${r.id}">Без бригады, в «Заявки»</button></div>` : ''}
-      ${insp.said[o.code] ? `<p class="done">${esc(insp.said[o.code])}</p>` : ''}
-      <details ${insp.open === o.code ? 'open' : ''}><summary>Фото и история</summary>
+      ${inspActions(o, r)}
+      <details><summary>Фото и история</summary>
         ${before ? `<div class="pair">${[before, r].map((w, i) => `<figure><a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} ремонта, объект ${esc(o.code)}"></a><figcaption>${i ? 'после' : 'до'}, ${dmy(w.inspected_on)}</figcaption></figure>`).join('')}</div>`
           : r?.photo ? `<a href="${esc(r.photo)}" target="_blank"><img class="big" src="${esc(r.photo)}" alt="Объект ${esc(o.code)}, ${esc(o.kind)}" loading="lazy"></a>` : '<p class="meta">Фото нет</p>'}
         <ul class="hist">${(r ? [r, ...past] : []).map(x => `<li>${dmy(x.inspected_on) || 'без даты'} · ${ISTATE[x.state]?.[0] || 'состояние не указано'} · ${esc(FROM[x.source]?.(x) || x.source)}${x.note ? `: ${esc(x.note)}` : ''}</li>`).join('')}</ul>
@@ -1038,12 +1080,14 @@
       bounds.extend(at);
       const pin = Object.assign(document.createElement('button'), { type: 'button', className: 'pin' + (insp.open === o.code ? ' on' : ''), title: `${o.code} · ${o.kind}: ${r && ISTATE[r.state]?.[0] || 'нет данных'}` });
       pin.style.background = repairing(r) ? '#47565A' : PIN_COLOR[r?.state] || '#7B898C';
-      pin.onclick = () => {
-        insp.open = o.code; drawInspections();
-        document.querySelector(`#iBody li[data-o="${CSS.escape(o.code)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      };
+      pin.onclick = e => { e.stopPropagation(); insp.open = o.code; insp.pick = null; drawInspections(); };
       return new maplibregl.Marker({ element: pin }).setLngLat(at).addTo(insp.map);
     });
+    const picked = now.find(x => x.o.code === insp.open);
+    if (picked) {
+      const at = picked.r?.lat != null ? [picked.r.lng, picked.r.lat] : [picked.o.lng, picked.o.lat];
+      if (insp.fitted && !insp.map.getBounds().contains(at)) insp.map.easeTo({ center: at, duration: 300 });
+    }
     if (!insp.fitted && now.length) { insp.map.fitBounds(bounds, { padding: 50, maxZoom: 14, duration: 0 }); insp.fitted = true; }
   }
 
@@ -1079,7 +1123,12 @@
   $('vInsp').addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b) return;
-    const code = b.closest('li[data-o]')?.dataset.o;
+    const code = b.closest('[data-o]')?.dataset.o;
+    if (b.dataset.ilist) {
+      const li = document.querySelector(`#iBody li[data-o="${CSS.escape(b.dataset.ilist)}"]`);
+      li?.querySelector('details')?.setAttribute('open', '');
+      return li?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     if (b.dataset.ipick) { insp.pick = +b.dataset.ipick; return drawInspections(); }
     if (b.dataset.x) return EXPORTS[b.dataset.x]();
     if (b.dataset.iorder) {

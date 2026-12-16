@@ -239,6 +239,17 @@ async function inspections() {
   })) });
 }
 
+// who can sign an inspection in the web form: the people in the crews, then names already used on records
+async function people() {
+  const [members, rows] = await Promise.all([
+    must<{ name: string; crew_id: string; role: string }[]>(db.from("crew_members").select("name, crew_id, role").order("crew_id")),
+    must<{ inspector: string | null }[]>(db.from("inspections").select("inspector").not("inspector", "is", null)),
+  ]);
+  const seen = new Set(members.map((m) => m.name));
+  const others = [...new Set(rows.map((r) => r.inspector!))].filter((n) => !seen.has(n)).map((name) => ({ name, crew: null, lead: false }));
+  return json({ people: [...members.map((m) => ({ name: m.name, crew: m.crew_id, lead: m.role === "lead" })), ...others] });
+}
+
 // the web form: a new record, or more fields for a draft; whatever is missing stays listed on the record
 async function saveInspection(body: Record<string, any>) {
   const object = String(body.object ?? "");
@@ -517,6 +528,7 @@ Deno.serve(async (req) => {
     if (body?.action === "shut" && Number.isInteger(body.id)) return await shut(body.id);
     if (body?.action === "junk" && Number.isInteger(body.report)) return await junk(body.report);
     if (body?.action === "inspect") return await saveInspection(body);
+    if (body?.action === "people") return await people();
     if (body?.action === "inspect_ask" && Number.isInteger(body.id)) return await askInspector(body.id);
     if (body?.action === "inspect_job" && Number.isInteger(body.id)) return await jobFromInspection(body.id, typeof body.crew === "string" ? body.crew : "");
     if (body?.action === "inspect_order") return await orderInspection(String(body.object ?? ""), String(body.crew ?? ""));

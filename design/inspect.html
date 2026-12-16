@@ -25,6 +25,16 @@
   .ref { margin-top: 6px; font-size: 13px; color: var(--ink3); }
   .ref b { color: var(--dry); font-weight: 500; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .shoot { display: grid; place-items: center; height: 56px; border-radius: 4px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 500; cursor: pointer; }
+  .hand { margin-top: 6px; font-size: 13px; color: var(--ink2); }
+  .hand summary { cursor: pointer; color: var(--water); }
+  .pick { margin-top: 8px; display: grid; gap: 6px; }
+  .pick button { display: block; width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 4px; background: #fff; text-align: left; cursor: pointer; transition: border-color .12s; }
+  .pick button small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink3); }
+  .pick button small b { color: var(--dry); font-weight: 500; }
+  .pick button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 500; }
+  .pick .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pick .row button { width: auto; }
   .gps { margin-top: 8px; width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-weight: 500; cursor: pointer; }
   .states { display: grid; gap: 6px; }
   .states button { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 16px; text-align: left; cursor: pointer; transition: background-color .12s, border-color .12s; }
@@ -44,7 +54,7 @@
 <body>
 <header><b>Об ҳаст? · осмотр</b><a href="operator.html">Диспетчерская</a></header>
 <h1 id="title">Новый осмотр</h1>
-<p class="note">Учебный набор кейса: объекты и записи вымышлены. Запись без обязательных полей сохранится черновиком, и в ней будет видно, чего не хватает.</p>
+<p class="note">Начните с фото: телефон сам возьмёт координаты и подберёт ближайший объект. Чего не хватит, запись сохранит черновиком и покажет. Объекты учебные, из кейса.</p>
 
 <form id="pinForm" hidden>
   <label>PIN диспетчерской<input id="pin" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
@@ -53,20 +63,21 @@
 </form>
 
 <form id="f" hidden>
-  <label>Объект<select id="object" required></select></label>
-  <p class="ref" id="ref"></p>
-  <div class="two">
-    <label>Дата<input type="date" id="date"></label>
-    <label>Специалист<input id="inspector" placeholder="Фамилия И." autocomplete="name"></label>
-  </div>
-  <fieldset><legend>Координаты места осмотра</legend>
-    <div class="two"><input id="lat" inputmode="decimal" placeholder="Широта, 38.57" aria-label="Широта"><input id="lng" inputmode="decimal" placeholder="Долгота, 68.78" aria-label="Долгота"></div>
-    <button type="button" class="gps" id="gps">Взять координаты телефона</button>
+  <fieldset><legend>1. Фото объекта</legend>
+    <label class="shoot" id="shoot">Сфотографировать<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
+    <img class="shot" id="shot" alt="Фото к осмотру" hidden>
+    <p class="ref" id="where">Координаты: ещё нет</p>
+    <details class="hand"><summary>Ввести координаты вручную</summary>
+      <div class="two"><input id="lat" inputmode="decimal" placeholder="Широта, 38.57" aria-label="Широта"><input id="lng" inputmode="decimal" placeholder="Долгота, 68.78" aria-label="Долгота"></div></details>
   </fieldset>
-  <fieldset><legend>Состояние</legend><div class="states" id="states"></div></fieldset>
-  <label>Замечание<textarea id="note" placeholder="Что увидели, например: на фланцах следы коррозии"></textarea></label>
-  <label>Фото<input type="file" id="photo" accept="image/*" capture="environment"></label>
-  <img class="shot" id="shot" alt="Фото к осмотру" hidden>
+  <fieldset><legend>2. Какой это объект</legend>
+    <input id="find" placeholder="Поиск: номер, тип или адрес" autocomplete="off" aria-label="Поиск объекта">
+    <div class="pick" id="objects"></div></fieldset>
+  <fieldset><legend>3. Состояние</legend><div class="states" id="states"></div></fieldset>
+  <label>4. Замечание<textarea id="note" placeholder="Что увидели, например: на фланцах следы коррозии"></textarea></label>
+  <fieldset><legend>5. Кто осматривал</legend><div class="pick" id="people"></div>
+    <input id="inspector" placeholder="Фамилия И." autocomplete="name" aria-label="Специалист" hidden></fieldset>
+  <label>Дата<input type="date" id="date"></label>
   <p class="need" id="need"></p>
   <button class="save" id="save">Сохранить</button>
   <div class="result" id="result" hidden></div>
@@ -80,11 +91,16 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let editing = Number(new URLSearchParams(location.search).get('id')) || null;
-  let pin = localStorage.getItem('ops-pin'), objects = [], state = null, photo = null, oldPhoto = null;
+  let pin = localStorage.getItem('ops-pin'), objects = [], people = [], object = null, state = null, photo = null, oldPhoto = null, other = false;
+  // a picked object closer than this to the phone is taken as the one being inspected
+  const SURE_M = 300;
+  const metres = (a, b) => Math.round(Math.hypot((a.lng - b.lng) * 87000, (a.lat - b.lat) * 111000));
+  const here = () => { const lat = parseFloat($('lat').value.replace(',', '.')), lng = parseFloat($('lng').value.replace(',', '.')); return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null; };
 
   function missing() {
     const out = [];
     if (!$('date').value) out.push('дата');
+    if (!object) out.push('объект');
     if (!$('inspector').value.trim()) out.push('специалист');
     if (!$('lat').value.trim() || !$('lng').value.trim()) out.push('координаты');
     if (!state) out.push('состояние');
@@ -101,29 +117,63 @@
     document.querySelectorAll('#states button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === state));
   }
 
-  function showRef() {
-    const o = objects.find(x => x.code === $('object').value);
-    $('ref').innerHTML = o ? `${esc(o.address)}${o.near ? ` · <b>рядом ${esc(o.near)}</b>` : ''}` : '';
+  // objects nearest to the phone first, with the distance, so a specialist who does not know the number finds it by place
+  function drawObjects() {
+    const at = here(), q = $('find').value.trim().toLowerCase();
+    const list = objects.map(o => ({ o, m: at ? metres(at, o) : null }))
+      .filter(({ o }) => !q || `${o.code} ${o.kind} ${o.address}`.toLowerCase().includes(q))
+      .sort((a, b) => (a.m ?? 0) - (b.m ?? 0) || a.o.code.localeCompare(b.o.code));
+    $('objects').innerHTML = list.map(({ o, m }) => `<button type="button" data-o="${esc(o.code)}" aria-pressed="${o.code === object}">${esc(o.code)} · ${esc(o.kind)}
+      <small>${m != null ? `${m < 1000 ? m + ' м' : (m / 1000).toFixed(1) + ' км'} от вас · ` : ''}${esc(o.address)}${o.near ? ` · <b>рядом ${esc(o.near)}</b>` : ''}</small></button>`).join('') || '<p class="ref">Ничего не нашли</p>';
+  }
+
+  function drawPeople() {
+    const name = $('inspector').value.trim();
+    $('people').innerHTML = `<div class="row">${people.map(p => `<button type="button" data-p="${esc(p.name)}" aria-pressed="${!other && p.name === name}">${esc(p.name)}${p.crew ? `<small>${esc(p.crew)}${p.lead ? ', бригадир' : ''}</small>` : ''}</button>`).join('')}
+      <button type="button" data-p="" aria-pressed="${other}">Другой</button></div>`;
+    $('inspector').hidden = !other;
+  }
+
+  function setPlace(lat, lng, accuracy) {
+    $('lat').value = lat.toFixed(6); $('lng').value = lng.toFixed(6);
+    $('where').textContent = `Координаты: ${lat.toFixed(5)}, ${lng.toFixed(5)}${accuracy ? `, точность ${Math.round(accuracy)} м` : ''}`;
+    const best = objects.map(o => ({ o, m: metres({ lat, lng }, o) })).sort((a, b) => a.m - b.m)[0];
+    if (!object && best && best.m <= SURE_M) object = best.o.code;
+    drawObjects(); check();
+  }
+
+  function locate() {
+    if (!navigator.geolocation) return;
+    $('where').textContent = 'Координаты: ищем спутники…';
+    navigator.geolocation.getCurrentPosition(p => setPlace(p.coords.latitude, p.coords.longitude, p.coords.accuracy),
+      () => { $('where').textContent = 'Телефон не дал координаты: выберите объект в списке или введите их вручную'; },
+      { enableHighAccuracy: true, timeout: 15000 });
   }
 
   async function start() {
     $('pinForm').hidden = true; $('f').hidden = false;
-    const data = await fetch(OPS + '?inspections').then(r => r.json());
-    objects = data.objects;
-    $('object').innerHTML = objects.map(o => `<option value="${o.code}">${o.code} · ${esc(o.kind)}</option>`).join('');
+    const [data, who] = await Promise.all([fetch(OPS + '?inspections').then(r => r.json()),
+      fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin }, body: JSON.stringify({ action: 'people' }) })
+        .then(r => r.ok ? r.json() : { people: [] }).catch(() => ({ people: [] }))]);
+    objects = data.objects; people = who.people;
     $('states').innerHTML = Object.entries(STATES).map(([k, [label, color]]) => `<button type="button" data-s="${k}" aria-pressed="false"><i style="background:${color}"></i>${label}</button>`).join('');
     $('date').value = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
     $('inspector').value = localStorage.getItem('inspector') || '';
+    other = Boolean($('inspector').value) && !people.some(p => p.name === $('inspector').value);
     const r = editing && data.inspections.find(x => x.id === editing);
     if (r) {
       $('title').textContent = `Дополнить осмотр объекта ${r.object_code}`;
-      $('object').value = r.object_code; $('object').disabled = true;
+      object = r.object_code;
       $('date').value = r.inspected_on || ''; $('inspector').value = r.inspector || '';
-      $('lat').value = r.lat ?? ''; $('lng').value = r.lng ?? ''; $('note').value = r.note || '';
+      other = Boolean(r.inspector) && !people.some(p => p.name === r.inspector);
+      if (r.lat != null) setPlace(r.lat, r.lng); $('note').value = r.note || '';
       state = r.state; oldPhoto = r.photo;
       if (r.photo) { $('shot').src = r.photo; $('shot').hidden = false; }
     }
-    showRef(); check();
+    // the photo and the phone's position may come before the list of objects did
+    const at = here();
+    if (at) setPlace(at.lat, at.lng);
+    drawObjects(); drawPeople(); check();
   }
 
   function shrink(file) {
@@ -141,28 +191,31 @@
   }
 
   $('states').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state = b.dataset.s; check(); } });
-  $('object').addEventListener('change', showRef);
+  $('objects').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !editing) { object = b.dataset.o; drawObjects(); check(); } });
+  $('people').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    other = !b.dataset.p; $('inspector').value = b.dataset.p;
+    drawPeople(); check();
+    if (other) $('inspector').focus();
+  });
+  $('find').addEventListener('input', drawObjects);
+  for (const id of ['lat', 'lng']) $(id).addEventListener('change', () => { const at = here(); if (at) setPlace(at.lat, at.lng); });
   $('f').addEventListener('input', check);
   $('photo').addEventListener('change', async () => {
     const file = $('photo').files[0];
     if (!file) return;
     photo = await shrink(file).catch(e => { $('need').textContent = e.message; return null; });
-    if (photo) { $('shot').src = photo; $('shot').hidden = false; }
+    if (photo) { $('shot').src = photo; $('shot').hidden = false; $('shoot').firstChild.textContent = 'Переснять'; }
+    if (!here()) locate();
     check();
-  });
-  $('gps').addEventListener('click', () => {
-    $('gps').textContent = 'Ищем спутники…';
-    navigator.geolocation.getCurrentPosition(p => {
-      $('lat').value = p.coords.latitude.toFixed(6); $('lng').value = p.coords.longitude.toFixed(6);
-      $('gps').textContent = `Точность ${Math.round(p.coords.accuracy)} м, взять ещё раз`; check();
-    }, () => { $('gps').textContent = 'Телефон не дал координаты, введите их вручную'; }, { enableHighAccuracy: true, timeout: 15000 });
   });
 
   $('f').addEventListener('submit', async e => {
     e.preventDefault();
     $('save').disabled = true;
     localStorage.setItem('inspector', $('inspector').value.trim());
-    const body = { action: 'inspect', id: editing, object: $('object').value, date: $('date').value, inspector: $('inspector').value,
+    const body = { action: 'inspect', id: editing, object, date: $('date').value, inspector: $('inspector').value,
       lat: $('lat').value.replace(',', '.'), lng: $('lng').value.replace(',', '.'), state, note: $('note').value, photo };
     const res = await fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin }, body: JSON.stringify(body) }).catch(() => null);
     $('save').disabled = false;
