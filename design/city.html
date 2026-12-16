@@ -30,7 +30,7 @@
   .reached { position: fixed; z-index: 5; top: 22px; left: calc(440px + 24px); padding: 8px 12px; border-radius: 4px; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 1px var(--line); font-size: 15px; transition: opacity .4s ease; }
   .reached b { color: var(--dry); font-weight: 600; }
   .reached b.ok { color: var(--water); }
-  .reached.gone { opacity: 0; }
+  .reached.gone { opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s; }
   .reached[hidden] { display: none; }
   .logo { display: inline-flex; align-items: center; gap: 8px; }
   .logo .mark { width: 18px; height: 24px; }
