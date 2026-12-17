@@ -2,7 +2,7 @@
 // send a crew, accept or return its work, close, announce, file a call, take a meter reading.
 import { ASK_WATER, db, log, must, notify, publicUrl, subscribersOf, tg } from "../_shared/work.ts";
 import { tellCrew } from "../_shared/crew.ts";
-import { addObject, askToFill, INSPECT, KINDS } from "../_shared/inspect.ts";
+import { addObject, askToFill, INSPECT, jobFromInspection, KINDS } from "../_shared/inspect.ts";
 
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const PIN = Deno.env.get("OPERATOR_PIN")!;
@@ -296,24 +296,14 @@ async function askInspector(id: number) {
   return json({ id, sent: Boolean(r.inspector_chat) });
 }
 
-// a fault found on inspection becomes a job on the dispatcher's list, in the zone nearest to the object
-async function jobFromInspection(id: number, crewId: string) {
-  const r = await must<Record<string, any> | null>(db.from("inspection_list").select("*").eq("id", id).maybeSingle());
-  if (!r) return json({ error: "Такого осмотра нет" }, 404);
-  if (r.incident_id) return json({ error: "Заявка по этому осмотру уже есть" }, 409);
-  const lat = r.lat ?? r.object_lat, lng = r.lng ?? r.object_lng;
-  const zones = await must<{ id: number; lat: number; lng: number }[]>(db.from("systems").select("id, lat, lng").eq("kind", "city_zone"));
-  const zone = zones.reduce((a, b) => (Math.hypot(a.lat - lat, a.lng - lng) < Math.hypot(b.lat - lat, b.lng - lng) ? a : b));
-  const STATE_RU: Record<string, string> = { service: "требует обслуживания", repair: "требует ремонта" };
-  const filed = await must<{ incident: number }>(db.rpc("file_report", {
-    p_system: zone.id, p_kind: "other", p_reporter: `inspection:${id}`, p_lat: lat, p_lng: lng, p_photo: null, p_source: "operator",
-    p_note: `Осмотр объекта ${r.object_code} (${r.kind}, ${r.address}): ${STATE_RU[r.state] ?? "состояние не указано"}. ${r.note ?? ""}`.trim(),
-  }));
-  await must(db.from("inspections").update({ incident_id: filed.incident }).eq("id", id));
-  if (!crewId) return json({ id, incident: filed.incident });
-  const sent = await act(filed.incident, "crew", { crew: crewId });
+// a fault found on inspection becomes a job on the dispatcher's list, and goes to a crew if one was picked
+async function jobForCrew(id: number, crewId: string) {
+  const made = await jobFromInspection(id, "operator");
+  if ("error" in made) return json({ error: made.error }, made.error.includes("уже") ? 409 : 404);
+  if (!crewId) return json({ id, incident: made.incident });
+  const sent = await act(made.incident, "crew", { crew: crewId });
   if (!sent.ok) return sent;
-  return json({ id, incident: filed.incident, crew: crewId });
+  return json({ id, incident: made.incident, crew: crewId });
 }
 
 // the dispatcher sends a crew to inspect an object: one next to complaints, one never inspected, or one whose
@@ -525,7 +515,7 @@ Deno.serve(async (req) => {
           ...(operator && { id: e.id, voice: e.voice && publicUrl(e.voice) }),
         })),
         work: (work as Record<string, string | null>[]).map((w) => ({
-          step: w.step, crew: w.crew, at: w.at, photo: w.photo && publicUrl(w.photo),
+          step: w.step, crew: w.crew, at: w.at, photo: photoUrl(w.photo),
           ...(operator && { note: w.note, voice: w.voice && publicUrl(w.voice) }),
         })),
       })));
@@ -542,7 +532,7 @@ Deno.serve(async (req) => {
     if (body?.action === "inspect") return await saveInspection(body);
     if (body?.action === "people") return await people();
     if (body?.action === "inspect_ask" && Number.isInteger(body.id)) return await askInspector(body.id);
-    if (body?.action === "inspect_job" && Number.isInteger(body.id)) return await jobFromInspection(body.id, typeof body.crew === "string" ? body.crew : "");
+    if (body?.action === "inspect_job" && Number.isInteger(body.id)) return await jobForCrew(body.id, typeof body.crew === "string" ? body.crew : "");
     if (body?.action === "inspect_order") return await orderInspection(String(body.object ?? ""), String(body.crew ?? ""));
     if (body?.action === "call") return await call(body);
     if (body?.action === "reply") return await reply(body);

@@ -40,6 +40,8 @@ const T = {
     draft: (o: string, missing: string[]) => `Сохранено черновиком: ${o}. Нет: ${missing.join(", ")}.`,
     asked: (o: string, missing: string[]) => `Диспетчер просит дополнить осмотр ${o}. Нет: ${missing.join(", ")}.`,
     fill: "Дополнить", cancelled: "Осмотр отменён.", gone: "Этого осмотра уже нет.",
+    fixNow: "Чиню сейчас",
+    fixAsk: "\n\nМожете починить сами прямо сейчас? Нажмите «Чиню сейчас». Если нужна техника или другая бригада, ничего не нажимайте: диспетчер отправит.",
   },
   tg: {
     inspect: "Муоинаи иншоот", cancel: "Бекор кардан", noPoint: "Бе нуқта", point: "Фиристодани нуқта", fromList: "Аз рӯйхат интихоб кардан",
@@ -61,6 +63,8 @@ const T = {
     draft: (o: string, missing: string[]) => `Ҳамчун сиёҳнавис захира шуд: ${o}. Нест: ${missing.join(", ")}.`,
     asked: (o: string, missing: string[]) => `Диспетчер хоҳиш мекунад, ки муоинаи ${o}-ро пур кунед. Нест: ${missing.join(", ")}.`,
     fill: "Пур кардан", cancelled: "Муоина бекор шуд.", gone: "Ин муоина дигар нест.",
+    fixNow: "Ҳозир таъмир мекунам",
+    fixAsk: "\n\nҲозир худатон таъмир карда метавонед? «Ҳозир таъмир мекунам»-ро пахш кунед. Агар техника ё бригадаи дигар лозим бошад, ҳеҷ чиз пахш накунед: диспетчер мефиристад.",
   },
 };
 
@@ -106,7 +110,11 @@ async function ask(m: Member, lang: Lang, r: Row, fresh: boolean, done: () => Pr
 async function finish(m: Member, lang: Lang, r: Row, done: () => Promise<unknown>) {
   const t = T[pick(lang)];
   await setAwaiting(m, null);
-  await say(m.chat_id, r.missing.length ? t.draft(title(r), r.missing) : t.saved(title(r), t.state[r.state!].toLowerCase()));
+  const text = r.missing.length ? t.draft(title(r), r.missing) : t.saved(title(r), t.state[r.state!].toLowerCase());
+  // a lead who found a fault can repair it on the spot instead of waiting for the dispatcher to send a crew
+  const fault = r.state === "service" || r.state === "repair";
+  if (fault && m.role === "lead") await say(m.chat_id, text + t.fixAsk, { inline_keyboard: [[{ text: t.fixNow, callback_data: `u:${r.id}` }]] });
+  else await say(m.chat_id, text);
   return done();
 }
 
@@ -225,6 +233,24 @@ export async function onInspectMessage(m: Member, lang: Lang, awaiting: string, 
   }
   // a wrong kind of answer gets the same question again
   return ask(m, lang, (await record(id))!, fresh, done);
+}
+
+// a fault found on inspection becomes a job in the city zone nearest to the object
+type Filed = { error: string } | { incident: number; lat: number; lng: number; photo: string | null };
+export async function jobFromInspection(id: number, source: "operator" | "crew"): Promise<Filed> {
+  const r = await must<Record<string, any> | null>(db.from("inspection_list").select("*").eq("id", id).maybeSingle());
+  if (!r) return { error: "Такого осмотра нет" };
+  if (r.incident_id) return { error: "Заявка по этому осмотру уже есть" };
+  const lat: number = r.lat ?? r.object_lat, lng: number = r.lng ?? r.object_lng;
+  const zones = await must<{ id: number; lat: number; lng: number }[]>(db.from("systems").select("id, lat, lng").eq("kind", "city_zone"));
+  const zone = zones.reduce((a, b) => (Math.hypot(a.lat - lat, a.lng - lng) < Math.hypot(b.lat - lat, b.lng - lng) ? a : b));
+  const STATE_RU: Record<string, string> = { service: "требует обслуживания", repair: "требует ремонта" };
+  const filed = await must<{ incident: number }>(db.rpc("file_report", {
+    p_system: zone.id, p_kind: "other", p_reporter: `inspection:${id}`, p_lat: lat, p_lng: lng, p_photo: null, p_source: source,
+    p_note: `Осмотр объекта ${r.object_code} (${r.kind}, ${r.address}): ${STATE_RU[r.state] ?? "состояние не указано"}. ${r.note ?? ""}`.trim(),
+  }));
+  await must(db.from("inspections").update({ incident_id: filed.incident }).eq("id", id));
+  return { incident: filed.incident, lat, lng, photo: r.photo as string | null };
 }
 
 // the dispatcher's request to fill a draft, with a button that reopens it in the bot

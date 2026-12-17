@@ -1,7 +1,7 @@
 // Telegram webhook for residents: pick a language and a place once, then report water problems with one tap.
 import { isAny, kindOf, Lang, LANG_NAMES, LANGS, PICK_LANG, T } from "./texts.ts";
 import { db, hhmm, keepFile, log, must, tg } from "../_shared/work.ts";
-import { join, leave, memberOf, onCrewCallback, onCrewMessage, showJob, tellCrew } from "../_shared/crew.ts";
+import { join, leave, memberOf, onCrewCallback, onCrewMessage, repairNow, showJob, tellCrew } from "../_shared/crew.ts";
 import { onInspectCallback } from "../_shared/inspect.ts";
 
 const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET")!;
@@ -217,6 +217,10 @@ async function onCallback(cb: Record<string, any>) {
   if (["a", "c", "z", "e", "r", "n"].includes(type)) {
     const member = await memberOf(chat);
     if (member) return onCrewCallback(member, lang, type, value);
+  }
+  if (type === "u") {
+    const member = await memberOf(chat);
+    if (member) return repairNow(member, lang, Number(value));
   }
   if (["o", "p", "b", "v", "q", "f", "x"].includes(type)) {
     const member = await memberOf(chat);

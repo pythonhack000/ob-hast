@@ -1,6 +1,6 @@
 // The crew side of the bot. The lead takes the job: arrival by location, what broke and by when,
 // photos before and after, a hold or a valve to shut, handing the work in. Workers add photos, voice and notes to the timeline.
-import { INSPECT, isInspectButton, listObjects, onInspectMessage } from "./inspect.ts";
+import { INSPECT, isInspectButton, jobFromInspection, listObjects, onInspectMessage } from "./inspect.ts";
 import { CAUSE, CAUSES, Cause, db, diagnosed, hhmm, keepFile, Lang, log, must, notify, tg } from "./work.ts";
 
 const BOT = "ob_hast_bot";
@@ -85,6 +85,8 @@ const T = {
     waitReview: "Работа у диспетчера на приёмке. Если вернёт, напишем, что поправить.",
     askFoundPlace: "Отправьте точку, где поломка: кнопка внизу.",
     askFoundPhoto: "Теперь фото поломки.",
+    finishFirst: "Сначала закончите текущий наряд, потом берите этот ремонт.",
+    repairNow: "Наряд на ремонт открыт на вашу бригаду, диспетчер его видит. Фото с осмотра пошло как фото до работ.",
     foundOwn: "Заявку открыли на вашу бригаду, диспетчер её видит.",
     foundTaken: "Эту поломку уже чинит другая бригада, ваше фото добавили к её заявке.",
     foundQueued: "Заявку открыли, диспетчер её видит и пошлёт свободную бригаду. Ваш текущий наряд остаётся за вами.",
@@ -145,6 +147,8 @@ const T = {
     waitReview: "Кор дар назди диспетчер барои қабул аст. Агар баргардонад, менависем, ки чиро ислоҳ кунед.",
     askFoundPlace: "Нуқтаи вайрониро фиристед: тугма дар поён.",
     askFoundPhoto: "Акнун акси вайронӣ.",
+    finishFirst: "Аввал наряди ҳозираро тамом кунед, баъд ин таъмирро гиред.",
+    repairNow: "Наряди таъмир ба номи бригадаи шумо кушода шуд, диспетчер мебинад. Акси муоина ҳамчун акси пеш аз кор рафт.",
     foundOwn: "Дархост ба бригадаи шумо кушода шуд, диспетчер онро мебинад.",
     foundTaken: "Ин вайрониро бригадаи дигар таъмир мекунад, акси шуморо ба дархости он илова кардем.",
     foundQueued: "Дархост кушода шуд, диспетчер онро мебинад ва бригадаи озодро мефиристад. Супориши ҳозираи шумо бо шумо мемонад.",
@@ -319,6 +323,24 @@ async function found(m: Member, lang: Lang, place: string, fileId: string) {
   await entry(m, result.incident, "before", { photo });
   await say(m.chat_id, t.foundOwn);
   return askCause(m, lang, result.incident);
+}
+
+// "Repair now" under a saved inspection: the fault becomes this crew's job, already on site, with the inspection photo as before
+export async function repairNow(m: Member, lang: Lang, inspection: number) {
+  const t = T[pick(lang)];
+  if (m.role !== "lead") return say(m.chat_id, t.leadOnly);
+  const busy = await activeJob(m.crew_id);
+  if (busy) return say(m.chat_id, t.finishFirst, keyboard(m, lang, busy));
+  const made = await jobFromInspection(inspection, "crew");
+  if ("error" in made) return say(m.chat_id, made.error);
+  const now = new Date().toISOString();
+  await must(db.from("incidents").update({ crew_id: m.crew_id, state: "on_site", crew_sent_at: now, arrived_at: now, zone_lat: made.lat, zone_lng: made.lng, arrived_m: 0 })
+    .eq("id", made.incident));
+  await entry(m, made.incident, "taken");
+  await entry(m, made.incident, "arrived", { lat: made.lat, lng: made.lng, note: "чинят сразу после осмотра" });
+  if (made.photo) await entry(m, made.incident, "before", { photo: made.photo });
+  await say(m.chat_id, t.repairNow);
+  return made.photo ? askCause(m, lang, made.incident) : showJob(m, lang);
 }
 
 // after "hold" or "shut off a valve" every text, photo and voice message of the lead goes into that request until "Done"
