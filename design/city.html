@@ -224,6 +224,8 @@
   .track input::-webkit-slider-runnable-track { height: 26px; background: transparent; }
   .track input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; background: transparent; box-shadow: inset 9px 0 0 -7px var(--ink); }
   .track input:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+  /* MapLibre focuses a card when it opens; the ring is for the keyboard, not for a click */
+  .maplibregl-popup :focus:not(:focus-visible) { outline: none; }
 
   .split { display: grid; grid-template-columns: 240px 1fr; gap: 24px; align-items: center; }
   .split h3 { font-size: 15px; font-weight: 600; }
@@ -511,6 +513,8 @@
   const POLL_MS = 5000;
   const LIVE_KIND = { no_water: ['Нет воды', '#D23A2A'], dirty_water: ['Мутная вода', '#D23A2A'], low_pressure: ['Слабый напор', '#C9820A'],
     leak: ['Течёт на улице', '#C9820A'], other: ['Другая проблема', '#C9820A'], power_cut: ['Нет света на станции', '#C9820A'], mudflow_damage: ['Сель повредил трубу', '#D23A2A'] };
+  // where the work stands, next to each problem in the list
+  const STAGE_NOW = { open: () => 'ждёт бригаду', crew_sent: crew => `${crew} едет`, on_site: crew => `${crew} на месте`, review: () => 'проверка работ' };
   let LIVE = [], NOTICES = [], seenLive = null;
   const feed = () => [...LIVE, ...NOTICES];
   let view = 'open', showAll = false;
@@ -605,7 +609,7 @@
       ? `Первая жалоба пришла в ${clock(r.opened_at)}. Бот уже ответил каждому жителю. Когда диспетчер нажмёт на телефоне «бригада выехала» или «вода пошла», бот сам напишет ${r.subscribers ? `${r.subscribers} ${plural(r.subscribers, 'подписчику', 'подписчикам', 'подписчикам')} в этой зоне` : 'всем, кто подписан на эту зону'}.`
       : 'Диспетчер видит заявку и отправит бригаду.');
     return { mode: 'info', live: true, done: fixed, reports: r.reporters, key: 'live-' + r.id, title, tag: fixed ? 'вода пошла' : title, zones: [r.code], district: r.district, color: fixed ? '#0A7F97' : color,
-      when: fixed ? `закрыта в ${clock(r.fixed_at)}` : r.reporters ? `из бота · ${n}` : from[0] || '',
+      when: fixed ? `закрыта в ${clock(r.fixed_at)}` : [STAGE_NOW[r.state]?.(r.crew_id), r.reporters ? n : from[0]].filter(Boolean).join(' · '),
       say, why, homes: r.households, crew: r.crew_id, evidence: r.evidence, kind: r.kind, fixedAt: r.fixed_at, work: r.work.filter(w => STEP[w.step] || ['arrived', 'cause', 'eta'].includes(w.step)),
       acts: [['Открыть экран диспетчера', 'url', 'operator.html']] };
   }
@@ -640,7 +644,7 @@
     LIVE = rows.map(liveIncident);
     drawWork(rows);
     if (incident?.key?.startsWith('notice-')) { incident = NOTICES.find(i => i.key === incident.key) || null; if (!incident && tab === 'now') applyMode('overview'); }
-    map.getSource('live')?.setData(fc(rows.map(r => ({ type: 'Feature', properties: { n: r.reporters, color: liveIncident(r).color },
+    map.getSource('live')?.setData(fc(rows.map(r => ({ type: 'Feature', properties: { n: r.reporters, color: liveIncident(r).color, key: 'live-' + r.id },
       geometry: { type: 'Point', coordinates: [byId[r.code].lon, byId[r.code].lat] } }))));
     if (incident?.key?.startsWith('group-')) incident = board().rows.find(i => i.key === incident.key) || incident;
     if (incident?.key?.startsWith('live-')) { incident = LIVE.find(i => i.key === incident.key) || null; if (!incident && tab === 'now') applyMode('overview'); }
@@ -676,7 +680,7 @@
   $('map').insertAdjacentHTML('beforeend', '<div class="hover" id="hover" hidden></div><div class="legend"><span><i style="background:var(--dry)"></i>воды нет или пить нельзя</span><span><i style="background:var(--weak)"></i>вода есть, но проблема</span><span><i style="background:#6B7A7D"></i>плановые работы</span><span><i style="background:var(--water)"></i>вода идёт</span></div><button class="mapback" id="back" hidden>← Весь город<kbd>Esc</kbd></button>');
   const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/positron', bounds: BOUNDS, fitBoundsOptions: FIT,
     attributionControl: { compact: true }, canvasContextAttributes: { preserveDrawingBuffer: true } });
-  WorkLayer.mount(map);
+  WorkLayer.mount(map, code => byId[code] && [byId[code].lon, byId[code].lat]);
   function setFold(folded) {
     document.body.classList.toggle('folded', folded);
     const b = $('fold');
@@ -1513,6 +1517,7 @@
   }
 
   let showSpot = () => {};
+  const POP_ROOM = 330;
   function bindClicks() {
     map.on('click', 'villages', e => { e.preventDefault(); const v = V.find(x => x.name === e.features[0].properties.name);
       new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat(e.lngLat).setHTML(`<h4>${v.name}</h4><dl><dt>дворов</dt><dd>${v.homes}</dd><dt>оператор</dt><dd>${v.operator}</dd><dt>вода в ноябре</dt><dd>${v.days} дн. из 30</dd><dt>выплата</dt><dd>${v.days * RATE} сомони</dd>${v.down ? `<dt>сейчас</dt><dd>нет воды ${v.down} дн.</dd>` : ''}</dl>`).addTo(map); });
@@ -1520,6 +1525,9 @@
       const p = new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat(at).setHTML(html).addTo(map);
       $('map').classList.add('popped');
       p.on('close', () => { if (!document.querySelector('.maplibregl-popup')) $('map').classList.remove('popped'); });
+      // a card with a photo is tall: near the top edge the map moves down so the card fits
+      const y = map.project(at).y;
+      if (y < POP_ROOM) map.panBy([0, y - POP_ROOM]);
     };
     map.on('click', 'nodes', e => { e.preventDefault(); const id = e.features[0].properties.id;
       pop(id === 'plant' ? '<h4>Очистная станция самотечного водопровода</h4><dl><dt>источник</dt><dd>Варзобский канал</dd><dt>бассейн</dt><dd>133 088 м³, отстаивание</dd><dt>очистка</dt><dd>сульфат алюминия, гипохлорит натрия</dd></dl><p>Главный из четырёх водозаборов города. Всего они дают 557 тыс. м³ в сутки.</p>'
@@ -1528,6 +1536,12 @@
     showSpot = (s, at) => pop(`<h4>${(LIVE_KIND[s.kind] || ['Жалоба'])[0]}</h4><dl><dt>зона</dt><dd>${escHtml(s.place)}</dd><dt>прислал</dt><dd>житель, ${clock(s.at)}</dd>${s.fixed ? `<dt>решено</dt><dd>в ${clock(s.fixed)}</dd>` : ''}</dl>${s.note
       ? `<p translate="no">${escHtml(s.note)}</p>` : '<p>Без комментария</p>'}${s.photo
       ? `<a href="${escHtml(s.photo)}" target="_blank" rel="noopener"><img class="said" src="${escHtml(s.photo)}" alt="Фото жителя"></a>` : ''}`, at);
+    // the problem itself, on the map: what is wrong, where the work stands, the latest photo residents sent
+    map.on('click', 'live', e => { if (map.queryRenderedFeatures(e.point, { layers: ['spots'] }).length) return; e.preventDefault(); const i = LIVE.find(x => x.key === e.features[0].properties.key); if (!i) return;
+      const ev = [...(i.evidence || [])].sort((a, b) => b.at.localeCompare(a.at)), pic = ev.find(x => x.photo), said = ev.find(x => x.note && x.source === 'resident');
+      pop(`<h4>${escHtml(i.title)}</h4><dl><dt>зона</dt><dd>${escHtml(zoneList(i.zones))}</dd><dt>сейчас</dt><dd>${escHtml(i.when)}</dd>${i.homes ? `<dt>в зоне</dt><dd>${fmt(i.homes)} квартир</dd>` : ''}</dl>${said
+        ? `<p translate="no">${escHtml(said.note)}</p>` : ''}${pic
+        ? `<a href="${escHtml(pic.photo)}" target="_blank" rel="noopener"><img class="said" src="${escHtml(pic.photo)}" alt="Фото жителя"></a>` : ''}`, e.lngLat); });
     map.on('click', 'spots', e => { e.preventDefault(); showSpot(e.features[0].properties, e.lngLat); });
     $('detail').addEventListener('click', e => {
       if (e.target.closest('[data-more]')) { e.target.closest('[data-more]').remove(); return document.querySelectorAll('.sent [hidden]').forEach(b => { b.hidden = false; }); }
@@ -1565,7 +1579,7 @@
       const diff = Math.round((d.lpd / cityLpd() - 1) * 100);
       pop(`<h4>${d.id}</h4><dl><dt>район</dt><dd>${d.district}</dd><dt>квартир</dt><dd>${fmt(d.homes)}</dd><dt>на человека</dt><dd>${d.lpd} л в сутки</dd><dt>счётчики</dt><dd>у ${Math.round(d.metered * 100)}% квартир</dd><dt>оплата</dt><dd>${Math.round(d.paid * 100)}% счетов</dd><dt>ночью</dt><dd>${Math.round(d.nightRatio * 100)}% от дневного</dd></dl>
         <p>${diff > 0 ? `На ${diff}% больше среднего, ${areaName()}.` : diff < 0 ? `На ${-diff}% меньше среднего, ${areaName()}.` : `Как в среднем, ${areaName()}.`}</p>`, e.lngLat); });
-    for (const l of ['nodes', 'reports', 'cell-fill']) { map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); }
+    for (const l of ['nodes', 'reports', 'cell-fill', 'live']) { map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); }
   }
 </script>
 <canvas class="burst" id="burst" aria-hidden="true" hidden></canvas>
