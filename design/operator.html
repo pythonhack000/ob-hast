@@ -195,7 +195,12 @@
   #iCard, #iBody > li { padding: 0; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(15, 28, 31, .06); overflow: hidden; }
   /* cards in a row share one height: the photo slot is always there, the history link sits at the bottom */
   #iBody { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: stretch; }
-  #iBody > li.ocard { display: flex; flex-direction: column; }
+  #iBody > li.ocard { display: flex; flex-direction: column; cursor: pointer; transition: box-shadow .15s; }
+  #iBody > li.ocard:hover { box-shadow: 0 0 0 1px var(--ink3), 0 2px 8px rgba(15, 28, 31, .1); }
+  #iBody > li.ocard.on { box-shadow: 0 0 0 2px var(--ink), 0 2px 8px rgba(15, 28, 31, .1); }
+  #iMap .pin.ring { animation: ring .9s ease-out 2; }
+  @keyframes ring { from { box-shadow: 0 0 0 2px var(--ink), 0 0 0 0 rgba(15, 28, 31, .45); } to { box-shadow: 0 0 0 2px var(--ink), 0 0 0 16px rgba(15, 28, 31, 0); } }
+  @media (prefers-reduced-motion: reduce) { #iMap .pin.ring { animation: none; } }
   #iBody > li.ocard .obody { flex: 1; }
   #iBody .ophoto img, #iBody .ophoto.none { height: 120px; }
   #iBody > li.empty { grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--ink2); box-shadow: none; background: none; }
@@ -1176,7 +1181,7 @@
     const { o, r, past } = x;
     const before = r?.source === 'repair' ? past.find(p => p.incident_id === r.incident_id && p.photo) : null;
     const where = r?.lat != null ? coords(r) : `${o.lat?.toFixed(5) ?? '?'}, ${o.lng?.toFixed(5) ?? '?'}, точка из справочника`;
-    return `<li class="ocard" data-o="${esc(o.code)}">${objCard(x, false)}
+    return `<li class="ocard${insp.open === o.code ? ' on' : ''}" data-o="${esc(o.code)}" title="Показать на карте">${objCard(x, false)}
       <details><summary>${r?.note ? 'Замечание и история' : 'История осмотров'}${past.length ? `: ${past.length + 1} ${plural(past.length + 1, 'запись', 'записи', 'записей')}` : ''}</summary>
         ${recordOf(r)}${selfFill(r)}
         ${before ? `<div class="pair">${[before, r].map((w, i) => `<figure><a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} ремонта, объект ${esc(o.code)}"></a><figcaption>${i ? 'после' : 'до'}, ${dmy(w.inspected_on)}</figcaption></figure>`).join('')}</div>` : ''}
@@ -1231,7 +1236,7 @@
     insp.pins = now.map(({ o, r }) => {
       const at = r?.lat != null ? [r.lng, r.lat] : [o.lng, o.lat];
       bounds.extend(at);
-      const pin = Object.assign(document.createElement('button'), { type: 'button', className: 'pin' + (insp.open === o.code ? ' on' : ''), title: `${o.code} · ${o.kind}: ${r && ISTATE[r.state]?.[0] || 'нет данных'}` });
+      const pin = Object.assign(document.createElement('button'), { type: 'button', className: 'pin' + (insp.open === o.code ? ' on' : '') + (insp.open === o.code && insp.ring ? ' ring' : ''), title: `${o.code} · ${o.kind}: ${r && ISTATE[r.state]?.[0] || 'нет данных'}` });
       pin.style.background = IFILTERS.find(f => f.key === groupOf({ r })).dot;
       pin.onclick = e => { e.stopPropagation(); insp.open = o.code; insp.pick = null; drawInspections(); };
       return new maplibregl.Marker({ element: pin }).setLngLat(at).addTo(insp.map);
@@ -1239,7 +1244,10 @@
     const picked = now.find(x => x.o.code === insp.open);
     if (picked) {
       const at = picked.r?.lat != null ? [picked.r.lng, picked.r.lat] : [picked.o.lng, picked.o.lat];
-      if (insp.fitted && !insp.map.getBounds().contains(at)) insp.map.easeTo({ center: at, duration: 300 });
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (insp.fly) insp.map.flyTo({ center: at, zoom: Math.max(insp.map.getZoom(), 15), duration: still ? 0 : 700 });
+      else if (insp.fitted && !insp.map.getBounds().contains(at)) insp.map.easeTo({ center: at, duration: 300 });
+      insp.fly = false;
     }
     // the first draw frames every object; a new filter or search frames what it left, with a short move
     if (!insp.fitted && now.length) { insp.map.fitBounds(bounds, { padding: { top: 40, right: 40, bottom: 80, left: 40 }, maxZoom: 15, duration: insp.framed ? 400 : 0 }); insp.fitted = insp.framed = true; }
@@ -1276,6 +1284,13 @@
 
   $('vInsp').addEventListener('click', async e => {
     const b = e.target.closest('button');
+    const card = !b && !e.target.closest('a, details, input') && e.target.closest('#iBody > li.ocard');
+    if (card) {
+      Object.assign(insp, { open: card.dataset.o, pick: null, fly: true, ring: true });
+      drawInspections();
+      insp.ring = false;
+      return $('iMap').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    }
     if (!b) return;
     const code = b.closest('[data-o]')?.dataset.o;
     if (b.dataset.ilist) {
