@@ -3,6 +3,7 @@ import { isAny, kindOf, Lang, LANG_NAMES, LANGS, PICK_LANG, T } from "./texts.ts
 import { db, hhmm, keepFile, log, must, tg } from "../_shared/work.ts";
 import { join, leave, memberOf, onCrewCallback, onCrewMessage, repairNow, showJob, tellCrew } from "../_shared/crew.ts";
 import { onInspectCallback } from "../_shared/inspect.ts";
+import { cover } from "../_shared/profile.ts";
 
 const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET")!;
 
@@ -32,8 +33,10 @@ async function sha256(text: string) {
 const getSub = (chat: number) =>
   must<Sub | null>(db.from("subscribers").select("system_id, awaiting, lang, draft").eq("chat_id", chat).maybeSingle());
 
-function askLang(chat: number) {
-  return say(chat, PICK_LANG, { inline_keyboard: [LANGS.map((l) => ({ text: LANG_NAMES[l], callback_data: `l:${l}` }))] });
+// someone new meets the bot with its cover; asking the language again later needs no picture
+function askLang(chat: number, first: boolean) {
+  const markup = { inline_keyboard: [LANGS.map((l) => ({ text: LANG_NAMES[l], callback_data: `l:${l}` }))] };
+  return first ? tg("sendPhoto", { chat_id: chat, photo: cover("hello"), caption: PICK_LANG, reply_markup: markup }) : say(chat, PICK_LANG, markup);
 }
 
 function askPlace(chat: number, lang: Lang) {
@@ -154,7 +157,7 @@ async function onMessage(msg: Record<string, any>) {
   const member = await memberOf(chat);
   if (member && text === "/leave") return leave(member, sub?.lang ?? "ru");
   if (member) return onCrewMessage(member, sub?.lang ?? "ru", msg);
-  if (!sub || text === "/start" && !sub.system_id || text === "/lang" || isAny(text, "language")) return askLang(chat);
+  if (!sub || text === "/start" && !sub.system_id || text === "/lang" || isAny(text, "language")) return askLang(chat, !sub || text === "/start");
   const lang = sub.lang;
 
   if (["photo", "point", "what", "comment"].includes(sub.awaiting ?? "")) return photoStep(chat, sub, msg);

@@ -3,6 +3,7 @@
 import { ASK_WATER, db, log, must, notify, publicUrl, subscribersOf, tg } from "../_shared/work.ts";
 import { tellCrew } from "../_shared/crew.ts";
 import { addObject, askToFill, INSPECT, jobFromInspection, KINDS } from "../_shared/inspect.ts";
+import { setProfile } from "../_shared/profile.ts";
 
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const PIN = Deno.env.get("OPERATOR_PIN")!;
@@ -531,6 +532,8 @@ Deno.serve(async (req) => {
     }
     if (!operator) return await deny();
     const body = await req.json().catch(() => null);
+    // the bot's photo and description, set again whenever the brand changes
+    if (body?.action === "bot_profile") return json(await setProfile());
     if (body?.action === "public_work" && typeof body.on === "boolean") {
       await must(db.from("settings").upsert({ key: "public_work", value: body.on, updated_at: new Date().toISOString() }));
       return json({ public: body.on });

@@ -2,6 +2,7 @@
 // photos before and after, a hold or a valve to shut, handing the work in. Workers add photos, voice and notes to the timeline.
 import { INSPECT, isInspectButton, jobFromInspection, listObjects, onInspectMessage } from "./inspect.ts";
 import { CAUSE, CAUSES, Cause, db, diagnosed, hhmm, keepFile, Lang, log, must, notify, tg } from "./work.ts";
+import { cover } from "./profile.ts";
 
 const BOT = "ob_hast_bot";
 // marking arrival farther than this from the place on record is shown to the dispatcher
@@ -34,7 +35,7 @@ const KIND: Record<string, Record<L, string>> = {
 
 const T = {
   ru: {
-    lead: (crew: string, link: string) => `Вы бригадир: ${crew}. Наряды от диспетчера приходят сюда, отметки ставите вы.\n\nРаботаете с рабочими? Перешлите им эту же ссылку, они добавятся сами:\n${link}`,
+    lead: (crew: string, link: string) => `Вы бригадир: ${crew}. Наряды от диспетчера приходят сюда, отметки ставите вы:\n1. Пришёл наряд: «Принял».\n2. Приехали: «Я на месте» и фото места до работ.\n3. Выберите, что сломалось и когда будет вода.\n4. Закончили: «Работа закончена» и фото после.\nКаждую отметку видит диспетчер, а жители зоны получают сообщения.\n\nРаботаете с рабочими? Перешлите им эту же ссылку, они добавятся сами:\n${link}`,
     member: (crew: string) => `Вы в бригаде: ${crew}. Наряды приходят сюда. По ходу работ шлите фото, голосовые и текст, всё уходит диспетчеру.`,
     joinedLead: (who: string) => `${who} вступил в бригаду.`,
     badCode: "Ссылка не подошла. Попросите ссылку бригады у диспетчера.",
@@ -96,7 +97,7 @@ const T = {
     lead_: "бригадир", remove: (n: string) => `Убрать: ${n}`, removed: (n: string) => `${n} больше не в бригаде.`, kicked: "Бригадир убрал вас из бригады.",
   },
   tg: {
-    lead: (crew: string, link: string) => `Шумо сардори бригада: ${crew}. Супоришҳои диспетчер ба ин ҷо меоянд, қайдҳоро шумо мегузоред.\n\nБо коргарон кор мекунед? Ҳамин пайвандро ба онҳо фиристед, худашон ҳамроҳ мешаванд:\n${link}`,
+    lead: (crew: string, link: string) => `Шумо сардори бригада: ${crew}. Супоришҳои диспетчер ба ин ҷо меоянд, қайдҳоро шумо мегузоред:\n1. Супориш омад: «Қабул кардам».\n2. Расидед: «Ман дар ҷой» ва акси ҷой то кор.\n3. Интихоб кунед, ки чӣ вайрон шуд ва об кай меояд.\n4. Тамом кардед: «Кор тамом шуд» ва акс баъд аз кор.\nҲар қайдро диспетчер мебинад, сокинони минтақа паём мегиранд.\n\nБо коргарон кор мекунед? Ҳамин пайвандро ба онҳо фиристед, худашон ҳамроҳ мешаванд:\n${link}`,
     member: (crew: string) => `Шумо дар бригада: ${crew}. Супоришҳо ба ин ҷо меоянд. Дар ҷараёни кор акс, овоз ва матн фиристед, ҳама ба диспетчер меравад.`,
     joinedLead: (who: string) => `${who} ба бригада ҳамроҳ шуд.`,
     badCode: "Пайванд дуруст нест. Пайванди бригадаро аз диспетчер пурсед.",
@@ -244,7 +245,7 @@ export async function join(chat: number, code: string, from: Record<string, stri
   const name = nameOf(from), title = crewTitle(crew.id, crew.name);
   const lead = (await crewMembers(crew.id)).find((m) => m.role === "lead" && m.chat_id !== chat);
   await must(db.from("crew_members").upsert({ chat_id: chat, crew_id: crew.id, role: lead ? "member" : "lead", name, awaiting: null }));
-  await say(chat, lead ? t.member(title) : t.lead(title, crewLink(crew.invite_code)));
+  await tg("sendPhoto", { chat_id: chat, photo: cover("crew"), caption: lead ? t.member(title) : t.lead(title, crewLink(crew.invite_code)) });
   if (lead) await say(lead.chat_id, T[pick(await langOf(lead.chat_id))].joinedLead(name));
   return showJob((await memberOf(chat))!, lang);
 }

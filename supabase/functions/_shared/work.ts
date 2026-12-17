@@ -20,6 +20,14 @@ export async function tg(method: string, body: Record<string, unknown>) {
   return out;
 }
 
+// a call that uploads a file goes as a form, not as JSON
+export async function tgForm(method: string, form: FormData) {
+  const res = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: "POST", body: form });
+  const out = await res.json();
+  if (!out.ok) console.error(method, res.status, out.description);
+  return out;
+}
+
 // supabase-js types data as possibly null next to an error; after the error check it is what the query returns
 export async function must<T>(query: PromiseLike<{ data: unknown; error: { message: string } | null }>) {
   const { data, error } = await query;
