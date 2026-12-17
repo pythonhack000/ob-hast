@@ -71,6 +71,7 @@ window.WorkLayer = (() => {
     .wl-empty { font-size: 13px; color: #7B898C; }
     .wl-feed li { display: grid; grid-template-columns: 40px 1fr; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; }
     .wl-feed time { color: #7B898C; }
+    .wl-feed li.wl-empty { display: block; cursor: default; }
     .wl-feed b { font-weight: 600; }
     .wl-feed li.new { animation: wl-flash 1.6s ease-out; border-radius: 4px; }
     @keyframes wl-flash { from { background: #FFF3C4; } }
@@ -91,6 +92,10 @@ window.WorkLayer = (() => {
     @keyframes wl-pop-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
     @keyframes wl-pop-out { to { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .wl-crew i::after, .wl-pop, .wl-feed li.new { animation: none; } }
+    .wl-meter { padding: 2px 6px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .25); font: 12px/1.3 "Golos Text", sans-serif; color: #0F1C1F; white-space: nowrap; }
+    .wl-meter b { font-weight: 600; }
+    .wl-meter.none { color: #7B898C; }
+    .wl-meter.low { background: #D23A2A; color: #fff; box-shadow: none; }
     .wl-here { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 3px #0F1C1F, 0 0 0 6px rgba(255, 255, 255, .8); pointer-events: none; animation: wl-ring 1s ease-out 2; }
     @keyframes wl-ring { 50% { transform: scale(1.3); } }
     @media (prefers-reduced-motion: reduce) { .wl-here { animation: none; } }`;
@@ -131,6 +136,14 @@ window.WorkLayer = (() => {
       el.style.setProperty('--c', STAGE[r.state][1]);
       el.innerHTML = `<i></i><span>${esc(LABEL[r.state](r))}</span>`;
       marks.push(new maplibregl.Marker({ element: el, anchor: 'left', offset: [-11, 0] }).setLngLat(pointOf(r)).addTo(map));
+    }
+    // each pressure meter at the head of its branch, red when the pressure fell below LOW_PRESSURE of normal
+    for (const m of data.meters.filter(x => x.lat != null)) {
+      const low = m.bar != null && m.bar < m.normal_bar * LOW_PRESSURE;
+      const el = Object.assign(document.createElement('div'), { className: 'wl-meter' + (low ? ' low' : m.bar == null ? ' none' : ''),
+        title: `${m.id}, ${m.name}: ${m.bar == null ? 'нет показаний' : `${m.bar} из ${m.normal_bar} бар`}` });
+      el.innerHTML = `<b>${esc(m.id)}</b>${m.bar == null ? '' : ` ${String(m.bar).replace('.', ',')} бар`}`;
+      marks.push(new maplibregl.Marker({ element: el }).setLngLat([m.lng, m.lat]).addTo(map));
     }
   }
 
@@ -232,10 +245,10 @@ window.WorkLayer = (() => {
         ${staff && !data.shown ? '<p class="wl-staff">Этот слой видит только водоканал. Показать его жителям можно в диспетчерской, вкладка «Бригады».</p>' : ''}
         <div class="wl-nums">${nums.map(([cls, n, label]) => `<div class="${cls}"><b>${n}</b><span>${label}</span></div>`).join('')}</div>
         ${note ? `<p class="wl-note">${note}</p>` : ''}
+        <h4>Счётчики давления <small>${data.meters.some(m => m.bar != null) ? 'метки М на карте' : 'показаний пока нет'}</small></h4><div class="wl-rows">${meters}</div>
         <h4>Что происходит</h4><ul class="wl-feed">${feed.map(e => `<li class="${e.isNew ? 'new' : ''}" data-wl-job="${e.r.id}"><time>${hhmm(e.at)}</time><span><b>${esc(e.who)}</b> ${esc(e.what)}, ${esc(e.r.name)}</span></li>`).join('') || '<li class="wl-empty">Пока тихо</li>'}</ul>
         <h4>Работы сейчас <small>${jobs.length ? 'нажмите, чтобы показать на карте' : ''}</small></h4><ul>${jobList}</ul>
         <h4>Бригады</h4><div class="wl-rows">${crews}</div>
-        <h4>Счётчики давления</h4><div class="wl-rows">${meters}</div>
         <h4>Закрыто сегодня</h4><ul>${done}</ul>
         <h4>Осмотры объектов</h4>${objects}
       </div></section>`;
