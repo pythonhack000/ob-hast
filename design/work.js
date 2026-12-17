@@ -103,7 +103,7 @@ window.WorkLayer = (() => {
       add(el, at);
     }
     if (layerOn('jobs')) for (const r of data.rows.filter(x => ['open', 'crew_sent', 'on_site'].includes(x.state))) {
-      const at = centerOf(r.code);
+      const at = centerOf(r);
       if (!at) continue;
       const el = Object.assign(document.createElement('div'), { className: `wl-ring ${r.state}` });
       el.style.setProperty('--c', DRY.includes(r.kind) ? '#D23A2A' : '#C9820A');
@@ -207,7 +207,7 @@ window.WorkLayer = (() => {
     }
   }
 
-  // centre(code) gives the point where the city map draws a zone's problem
+  // centre(problem) gives the point where the city map draws it
   function mount(cityMap, centre) {
     map = cityMap;
     centerOf = centre;

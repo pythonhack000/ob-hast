@@ -226,6 +226,10 @@
   .track input:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
   /* MapLibre focuses a card when it opens; the ring is for the keyboard, not for a click */
   .maplibregl-popup :focus:not(:focus-visible) { outline: none; }
+  .said-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; }
+  .said-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+  .said-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+  .said-list time { color: var(--ink3); }
 
   .split { display: grid; grid-template-columns: 240px 1fr; gap: 24px; align-items: center; }
   .split h3 { font-size: 15px; font-weight: 600; }
@@ -644,7 +648,8 @@
     LIVE = rows.map(liveIncident);
     drawWork(rows);
     if (incident?.key?.startsWith('notice-')) { incident = NOTICES.find(i => i.key === incident.key) || null; if (!incident && tab === 'now') applyMode('overview'); }
-    map.getSource('live')?.setData(fc(rows.map(r => ({ type: 'Feature', properties: { n: r.reporters, color: liveIncident(r).color, key: 'live-' + r.id },
+    // a problem is drawn where residents marked it; the zone's centre stands in only when nobody sent a spot
+    map.getSource('live')?.setData(fc(rows.filter(r => !r.evidence.some(e => e.lat != null)).map(r => ({ type: 'Feature', properties: { n: r.reporters, color: liveIncident(r).color, key: 'live-' + r.id },
       geometry: { type: 'Point', coordinates: [byId[r.code].lon, byId[r.code].lat] } }))));
     if (incident?.key?.startsWith('group-')) incident = board().rows.find(i => i.key === incident.key) || incident;
     if (incident?.key?.startsWith('live-')) { incident = LIVE.find(i => i.key === incident.key) || null; if (!incident && tab === 'now') applyMode('overview'); }
@@ -680,7 +685,11 @@
   $('map').insertAdjacentHTML('beforeend', '<div class="hover" id="hover" hidden></div><div class="legend"><span><i style="background:var(--dry)"></i>воды нет или пить нельзя</span><span><i style="background:var(--weak)"></i>вода есть, но проблема</span><span><i style="background:#6B7A7D"></i>плановые работы</span><span><i style="background:var(--water)"></i>вода идёт</span></div><button class="mapback" id="back" hidden>← Весь город<kbd>Esc</kbd></button>');
   const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/positron', bounds: BOUNDS, fitBoundsOptions: FIT,
     attributionControl: { compact: true }, canvasContextAttributes: { preserveDrawingBuffer: true } });
-  WorkLayer.mount(map, code => byId[code] && [byId[code].lon, byId[code].lat]);
+  // the ring of a problem's stage sits where the first resident marked it, or at the zone's centre if nobody did
+  WorkLayer.mount(map, r => {
+    const first = r.evidence.filter(e => e.lat != null).sort((a, b) => a.at.localeCompare(b.at))[0];
+    return first ? [first.lng, first.lat] : byId[r.code] && [byId[r.code].lon, byId[r.code].lat];
+  });
   function setFold(folded) {
     document.body.classList.toggle('folded', folded);
     const b = $('fold');
@@ -782,8 +791,15 @@
     map.addLayer({ id: 'live', type: 'circle', source: 'live', paint: {
       'circle-radius': ['interpolate', ['linear'], ['get', 'n'], 1, 9, 20, 18], 'circle-color': ['get', 'color'], 'circle-opacity': .85,
       'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
-    map.addSource('spots', { type: 'geojson', data: fc([]) });
-    map.addLayer({ id: 'spots', type: 'circle', source: 'spots', paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 3 } });
+    // reports from one building merge into one point with the count, so a stairwell of complaints is not a pile
+    const isColor = c => ['+', ['case', ['==', ['get', 'color'], c], 1, 0]];
+    map.addSource('spots', { type: 'geojson', data: fc([]), cluster: true, clusterRadius: 24, clusterMaxZoom: 19, clusterProperties: { red: isColor('#D23A2A'), amber: isColor('#C9820A') } });
+    map.addLayer({ id: 'spots', type: 'circle', source: 'spots', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 3 } });
+    map.addLayer({ id: 'spot-groups', type: 'circle', source: 'spots', filter: ['has', 'point_count'], paint: {
+      'circle-radius': ['interpolate', ['linear'], ['get', 'point_count'], 2, 11, 30, 19], 'circle-color': ['case', ['>', ['get', 'red'], 0], '#D23A2A', ['>', ['get', 'amber'], 0], '#C9820A', '#0A7F97'],
+      'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+    map.addLayer({ id: 'spot-count', type: 'symbol', source: 'spots', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true },
+      paint: { 'text-color': '#fff' } });
 
     map.addSource('nodes', { type: 'geojson', data: fc([
       { type: 'Feature', properties: { id: 'plant' }, geometry: { type: 'Point', coordinates: NET.source } },
@@ -817,7 +833,7 @@
     for (const l of map.getStyle().layers.filter(l => l['source-layer'] === 'place')) map.moveLayer(l.id);
     map.moveLayer('area-label');
     // residents' spots stay visible and clickable above the district shading
-    map.moveLayer('spots');
+    for (const l of ['spots', 'spot-groups', 'spot-count']) map.moveLayer(l);
     bindClicks();
     drawAreas();
     map.on('zoom', () => $('map').classList.toggle('far', map.getZoom() < 13));
@@ -928,7 +944,7 @@
 
   function openingShot() {
     // problems appear only once the water has reached everywhere, so the opening shows the network alone
-    const LATER = ['cell-fill', 'cell-edge', 'live', 'work-fill', 'work-edge', 'work-label', 'spots'];
+    const LATER = ['cell-fill', 'cell-edge', 'live', 'work-fill', 'work-edge', 'work-label', 'spots', 'spot-groups', 'spot-count'];
     const done = () => {
       ready = true; render(); document.body.dataset.ready = '1';
       if (still) return LATER.forEach(l => map.setLayoutProperty(l, 'visibility', 'visible'));
@@ -1001,7 +1017,7 @@
       })));
       if (t < (items.length - 1) * RIPPLE_GAP + RIPPLE_MS) return requestAnimationFrame(step);
       map.setFilter('cell-fill', null); map.setFilter('cell-edge', null);
-      for (const l of ['live', 'work-fill', 'work-edge', 'work-label', 'spots']) map.setLayoutProperty(l, 'visibility', 'visible');
+      for (const l of ['live', 'work-fill', 'work-edge', 'work-label', 'spots', 'spot-groups', 'spot-count']) map.setLayoutProperty(l, 'visibility', 'visible');
       map.getSource('ripples').setData(fc([]));
       rows.forEach(r => r.classList.remove('waiting', 'landed'));
       done();
@@ -1125,7 +1141,7 @@
       : state === 'arrived' || state === 'fixing' ? 'бригада на месте<small>задвижка закрыта с 05:52</small>' : 'задвижка закрыта<small>с 05:52</small>';
     tags.dry.hidden = !(mode === 'outage' && shut && T >= CLOSED_AT + 15);
     tags.dry.innerHTML = `нет воды<small>${DRY.length} ${plural(DRY.length, 'зона', 'зоны', 'зон')} · ${n} ${plural(n, 'жалоба', 'жалобы', 'жалоб')}</small>`;
-    tags.info.hidden = mode !== 'info';
+    tags.info.hidden = mode !== 'info' || Boolean(incident?.live);
     if (mode === 'info') {
       const z = incident.zones.map(id => byId[id]);
       tags.info.at = [z.reduce((s, d) => s + d.lon, 0) / z.length, z.reduce((s, d) => s + d.lat, 0) / z.length];
@@ -1454,7 +1470,7 @@
     $('barOutage').hidden = mode !== 'outage'; $('barUse').hidden = mode !== 'use'; $('barLoss').hidden = !['use', 'loss'].includes(mode);
     document.body.classList.toggle('nobar', ['overview', 'info', 'quality', 'rural'].includes(mode));
     const rural = mode === 'rural';
-    for (const l of ['live', 'work-fill', 'work-edge', 'work-label', 'spots', 'area-dim', 'area-hover', 'area-edge', 'area-label', 'cell-fill', 'cell-edge', 'case', 'empty', 'pipe-water', 'street-water', 'dry', 'bubbles', 'arrows', 'reports', 'nodes', 'samples', 'samples-label']) map.setLayoutProperty(l, 'visibility', rural ? 'none' : 'visible');
+    for (const l of ['live', 'work-fill', 'work-edge', 'work-label', 'spots', 'spot-groups', 'spot-count', 'area-dim', 'area-hover', 'area-edge', 'area-label', 'cell-fill', 'cell-edge', 'case', 'empty', 'pipe-water', 'street-water', 'dry', 'bubbles', 'arrows', 'reports', 'nodes', 'samples', 'samples-label']) map.setLayoutProperty(l, 'visibility', rural ? 'none' : 'visible');
     for (const l of ['villages', 'villages-label']) map.setLayoutProperty(l, 'visibility', rural ? 'visible' : 'none');
     $('map').classList.toggle('rural', rural);
     for (const l of map.getStyle().layers.filter(l => l['source-layer'] === 'place')) {
@@ -1537,12 +1553,19 @@
       ? `<p translate="no">${escHtml(s.note)}</p>` : '<p>Без комментария</p>'}${s.photo
       ? `<a href="${escHtml(s.photo)}" target="_blank" rel="noopener"><img class="said" src="${escHtml(s.photo)}" alt="Фото жителя"></a>` : ''}`, at);
     // the problem itself, on the map: what is wrong, where the work stands, the latest photo residents sent
-    map.on('click', 'live', e => { if (map.queryRenderedFeatures(e.point, { layers: ['spots'] }).length) return; e.preventDefault(); const i = LIVE.find(x => x.key === e.features[0].properties.key); if (!i) return;
+    map.on('click', 'live', e => { e.preventDefault(); const i = LIVE.find(x => x.key === e.features[0].properties.key); if (!i) return;
       const ev = [...(i.evidence || [])].sort((a, b) => b.at.localeCompare(a.at)), pic = ev.find(x => x.photo), said = ev.find(x => x.note && x.source === 'resident');
       pop(`<h4>${escHtml(i.title)}</h4><dl><dt>зона</dt><dd>${escHtml(zoneList(i.zones))}</dd><dt>сейчас</dt><dd>${escHtml(i.when)}</dd>${i.homes ? `<dt>в зоне</dt><dd>${fmt(i.homes)} квартир</dd>` : ''}</dl>${said
         ? `<p translate="no">${escHtml(said.note)}</p>` : ''}${pic
         ? `<a href="${escHtml(pic.photo)}" target="_blank" rel="noopener"><img class="said" src="${escHtml(pic.photo)}" alt="Фото жителя"></a>` : ''}`, e.lngLat); });
     map.on('click', 'spots', e => { e.preventDefault(); showSpot(e.features[0].properties, e.lngLat); });
+    // every report merged into one point, newest first, with their photos
+    map.on('click', 'spot-groups', async e => { e.preventDefault(); const f = e.features[0];
+      const all = (await map.getSource('spots').getClusterLeaves(f.properties.cluster_id, 200, 0)).map(x => x.properties).sort((a, b) => b.at.localeCompare(a.at));
+      const places = [...new Set(all.map(x => x.place))].join(', '), photos = all.filter(x => x.photo).slice(0, 6);
+      pop(`<h4>${all.length} ${plural(all.length, 'жалоба', 'жалобы', 'жалоб')} отсюда</h4><dl><dt>зона</dt><dd>${escHtml(places)}</dd><dt>первая</dt><dd>${clock(all.at(-1).at)}</dd><dt>последняя</dt><dd>${clock(all[0].at)}</dd></dl>${photos.length
+        ? `<div class="said-grid">${photos.map(x => `<a href="${escHtml(x.photo)}" target="_blank" rel="noopener"><img src="${escHtml(x.photo)}" alt="Фото жителя"></a>`).join('')}</div>` : ''}<ol class="said-list">${all.filter(x => x.note).slice(0, 5).map(x => `<li><time>${clock(x.at)}</time> <span translate="no">${escHtml(x.note)}</span></li>`).join('')}</ol>`,
+        f.geometry.coordinates); });
     $('detail').addEventListener('click', e => {
       if (e.target.closest('[data-more]')) { e.target.closest('[data-more]').remove(); return document.querySelectorAll('.sent [hidden]').forEach(b => { b.hidden = false; }); }
       const b = e.target.closest('[data-spot]');
@@ -1553,6 +1576,8 @@
       map.once('moveend', () => showSpot({ kind: incident.kind, place: incident.zones[0], note: ev.note, photo: ev.photo, at: ev.at, fixed: incident.fixedAt || '' }, at));
     });
     map.on('mouseenter', 'spots', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseenter', 'spot-groups', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'spot-groups', () => { map.getCanvas().style.cursor = ''; });
     map.on('mouseleave', 'spots', () => { map.getCanvas().style.cursor = ''; });
     map.on('click', 'reports', e => { e.preventDefault(); const r = e.features[0].properties;
       pop(`<h4>${r.kind === 'dry' ? 'Воды нет' : 'Слабый напор'}</h4><dl><dt>время</dt><dd>${hhmm(r.t)}</dd><dt>откуда</dt><dd>бот, житель дома</dd></dl>`, e.lngLat); });
