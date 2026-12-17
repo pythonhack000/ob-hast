@@ -481,6 +481,11 @@ Deno.serve(async (req) => {
       if (error) throw new Error(error.message);
       return json(data);
     }
+    // the public board: each crew's number, how many people and whether its lead is in the bot; no names, no invite links
+    if (req.method === "GET" && url.searchParams.has("board")) {
+      const crews = await must<{ id: string; crew_members: { role: string }[] }[]>(db.from("crews").select("id, crew_members(role)").order("id"));
+      return json(crews.map((c) => ({ id: c.id, people: c.crew_members.length, ready: c.crew_members.some((m) => m.role === "lead") })));
+    }
     const given = req.headers.get("x-operator-pin");
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
     if (given !== null && await lockedOut(ip)) return json({ error: `Слишком много неверных PIN, подождите ${LOCK_MIN} минут` }, 429);

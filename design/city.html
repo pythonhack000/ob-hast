@@ -65,6 +65,7 @@
   aside { grid-row: 1 / -1; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--line); padding: 18px 24px 28px; }
   #map { position: relative; }
   .brand { font-weight: 600; color: var(--ink2); display: flex; justify-content: space-between; align-items: center; }
+  .boardlink { padding: 4px 10px; border-radius: 4px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 500; text-decoration: none; }
   .modes { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 14px; border-bottom: 1px solid var(--line); }
   .modes button { background: none; border: 0; padding: 0 0 9px; color: var(--ink3); font-weight: 500; font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .12s; }
   .modes button:hover { color: var(--ink); }
@@ -261,7 +262,7 @@
 
 <p class="reached" id="reached" hidden></p>
 <aside>
-  <div class="brand"><span class="logo"><svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="drop"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#drop)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Об ҳаст?</b><span id="where">Душанбе</span></span><span>вт 16 декабря</span></div>
+  <div class="brand"><span class="logo"><svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="drop"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#drop)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Об ҳаст?</b><span id="where">Душанбе</span></span><a class="boardlink" href="board.html" translate="no">Табло работ</a></div>
   <div class="tabrow"><span class="langs" id="langs" role="group" aria-label="Язык" translate="no"><i class="pill"></i><button data-l="tg">ТҶ</button><button data-l="ru">РУ</button><button data-l="en">EN</button></span>
   <nav class="modes" role="tablist">
     <button role="tab" data-tab="now" aria-selected="true">Сейчас</button>
