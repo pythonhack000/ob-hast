@@ -14,6 +14,9 @@
   header { display: flex; justify-content: space-between; align-items: baseline; }
   header b { font-weight: 600; color: var(--ink2); }
   header small { color: var(--ink3); font-size: 13px; }
+  .public { margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px var(--line); display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 14px; }
+  .public b { font-weight: 600; }
+  .public button { flex: none; height: 40px; padding: 0 14px; border: 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 500; cursor: pointer; }
   .boardlink { margin-right: 8px; color: var(--water); font-size: 13px; font-weight: 500; }
   h1 { margin-top: 14px; font-size: 22px; font-weight: 500; line-height: 1.25; }
   .note { margin-top: 6px; color: var(--ink2); }
@@ -275,7 +278,7 @@
 </style>
 </head>
 <body>
-<header><span class="logo"><svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="drop"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#drop)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Об ҳаст?</b><span>диспетчер</span></span><span><a class="boardlink" href="board.html">Табло</a> <small id="clock"></small></span></header>
+<header><span class="logo"><svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="drop"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#drop)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Об ҳаст?</b><span>диспетчер</span></span><span><a class="boardlink" href="city.html#work">Карта работ</a> <small id="clock"></small></span></header>
 
 <section id="login">
   <h1>Вход для диспетчера</h1>
@@ -310,6 +313,7 @@
   <div id="vCrews" hidden>
     <h1 id="cTitle">Загружаем бригады</h1>
     <p class="note">У бригады одна ссылка. Кто откроет её первым, тот бригадир. Работает не один: пересылает ту же ссылку рабочим, они добавятся сами.</p>
+    <div class="public" id="cPublic"></div>
     <ul id="cList"></ul>
     <form class="pin" id="cNew"><button>Новая бригада</button></form>
     <p class="err" id="cErr" hidden></p>
@@ -774,7 +778,26 @@
     load();
   });
 
+  // whether residents see the work layer on the city map is the water service's call; staff always see it
+  async function loadPublic() {
+    const board = await fetch(OPS + '?board').then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!board) return;
+    $('cPublic').innerHTML = `<p><b>Слой «Работы водоканала» на карте города</b><br>${board.public
+      ? 'Видят все, жители тоже: работы, бригады по номерам, сроки и фото до и после. Имён там нет.'
+      : 'Видит только водоканал, в браузере, где входили в диспетчерскую. Жители слоя не видят.'} <a href="city.html#work">Открыть карту</a></p>
+      <button type="button" data-public="${!board.public}">${board.public ? 'Скрыть от жителей' : 'Показать жителям'}</button>`;
+  }
+  $('cPublic').addEventListener('click', async e => {
+    const b = e.target.closest('[data-public]');
+    if (!b) return;
+    b.classList.add('busy');
+    const body = await post({ action: 'public_work', on: b.dataset.public === 'true' });
+    $('cErr').textContent = body?.error || ''; $('cErr').hidden = !body?.error;
+    loadPublic();
+  });
+
   async function loadCrews() {
+    loadPublic();
     const res = await fetch(OPS + '?crews', { headers: { 'x-operator-pin': pin } }).catch(() => null);
     if (res?.status === 401) return logout('PIN не подошёл, проверьте у старшего смены');
     if (res?.status === 429) return logout('Слишком много неверных PIN, попробуйте через 15 минут');

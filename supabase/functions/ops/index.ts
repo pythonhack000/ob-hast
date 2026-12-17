@@ -481,10 +481,14 @@ Deno.serve(async (req) => {
       if (error) throw new Error(error.message);
       return json(data);
     }
-    // the public board: each crew's number, how many people and whether its lead is in the bot; no names, no invite links
+    // the work layer of the city map: whether the water service shows it to residents, and each crew's number, size
+    // and whether its lead is in the bot; no names, no invite links
     if (req.method === "GET" && url.searchParams.has("board")) {
-      const crews = await must<{ id: string; crew_members: { role: string }[] }[]>(db.from("crews").select("id, crew_members(role)").order("id"));
-      return json(crews.map((c) => ({ id: c.id, people: c.crew_members.length, ready: c.crew_members.some((m) => m.role === "lead") })));
+      const [crews, shown] = await Promise.all([
+        must<{ id: string; crew_members: { role: string }[] }[]>(db.from("crews").select("id, crew_members(role)").order("id")),
+        must<{ value: boolean } | null>(db.from("settings").select("value").eq("key", "public_work").maybeSingle()),
+      ]);
+      return json({ public: shown?.value === true, crews: crews.map((c) => ({ id: c.id, people: c.crew_members.length, ready: c.crew_members.some((m) => m.role === "lead") })) });
     }
     const given = req.headers.get("x-operator-pin");
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
@@ -527,6 +531,10 @@ Deno.serve(async (req) => {
     }
     if (!operator) return await deny();
     const body = await req.json().catch(() => null);
+    if (body?.action === "public_work" && typeof body.on === "boolean") {
+      await must(db.from("settings").upsert({ key: "public_work", value: body.on, updated_at: new Date().toISOString() }));
+      return json({ public: body.on });
+    }
     if (body?.action === "announce") return await announce(body);
     if (body?.action === "close" && Number.isInteger(body.id)) return await close(body.id);
     if (body?.action === "reading") return await reading(body);
