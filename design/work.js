@@ -20,6 +20,8 @@ window.WorkLayer = (() => {
   const BUBBLE_MS = 7000;
   const FRESH_MS = 120000;
   const FEED_MAX = 8;
+  // where a report came from; residents' own words and photos are public, calls and voice stay with the dispatcher
+  const FROM = { resident: 'Житель в боте', operator: 'Звонок диспетчеру', crew: 'Бригада нашла', meter: 'Счётчик давления', inspection: 'Осмотр' };
   const ISTATE = { repair: ['Ремонт', '#FBE4E1', '#A62B1E'], service: ['Обслуживание', '#F8ECD5', '#86560A'], ok: ['Исправны', '#DDEFF2', '#06657A'] };
   const CSS = `
     .wl { position: absolute; top: 12px; right: 12px; z-index: 4; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 24px); display: flex; flex-direction: column;
@@ -71,14 +73,17 @@ window.WorkLayer = (() => {
     .wl-empty { font-size: 13px; color: #7B898C; }
     .wl-feed li { display: grid; grid-template-columns: 40px 1fr; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; }
     .wl-feed time { color: #7B898C; }
+    .wl-feed li:has(img) { grid-template-columns: 40px 1fr 36px; }
+    .wl-feed img { width: 36px; height: 36px; border-radius: 4px; object-fit: cover; }
+    .wl-feed q, .wl-pop q { display: block; color: #47565A; quotes: '«' '»'; }
     .wl-feed li.wl-empty { display: block; cursor: default; }
     .wl-feed b { font-weight: 600; }
     .wl-feed li.new { animation: wl-flash 1.6s ease-out; border-radius: 4px; }
     @keyframes wl-flash { from { background: #FFF3C4; } }
-    .wl-crew { display: flex; align-items: center; gap: 6px; pointer-events: none; }
-    .wl-crew i { position: relative; width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .35); background: var(--c); }
+    .wl-crew { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 5px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .15), 0 2px 6px rgba(15, 28, 31, .12); pointer-events: none; }
+    .wl-crew i { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
     .wl-crew i::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c); opacity: 0; }
-    .wl-crew span { padding: 2px 7px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .15); font: 600 12px/1.3 "Golos Text", sans-serif; color: #0F1C1F; white-space: nowrap; }
+    .wl-crew span { font: 600 12px/1.3 "Golos Text", sans-serif; color: #0F1C1F; white-space: nowrap; }
     /* a crew on its way: a dashed ring closes in on the point; at work: a ring goes out from it; waiting: a faster red one */
     .wl-s-crew_sent i::after { border-style: dashed; animation: wl-in-ring 1.8s ease-in infinite; }
     .wl-s-on_site i::after { animation: wl-out-ring 2.2s ease-out infinite; }
@@ -138,7 +143,9 @@ window.WorkLayer = (() => {
     return rows.flatMap(r => [
       ...r.work.filter(w => EVENT[w.step]).map(w => ({ key: `w${r.id}:${w.step}:${w.at}`, r, at: w.at, photo: w.photo,
         who: ['accepted', 'returned', 'told'].includes(w.step) ? (w.step === 'told' ? 'Бот' : 'Диспетчер') : (w.crew || r.crew_id || 'Бригада'), what: EVENT[w.step] })),
-      ...r.evidence.filter(e => e.source === 'resident').map(e => ({ key: `e${r.id}:${e.at}`, r, at: e.at, photo: e.photo, who: 'Житель', what: (KIND[r.kind] || 'пишет').toLowerCase() })),
+      ...r.evidence.map(e => ({ key: `e${r.id}:${e.at}`, r, at: e.at, photo: e.photo, who: FROM[e.source] || 'Сообщение',
+        what: `${(KIND[r.kind] || 'пишет').toLowerCase()}${e.photo ? ', с фото' : e.source === 'resident' ? ', без фото' : ''}`, note: e.note,
+        at_point: e.lat != null ? [e.lng, e.lat] : null })),
     ]).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   }
 
@@ -151,6 +158,10 @@ window.WorkLayer = (() => {
   function drawMarks() {
     for (const m of marks) m.remove();
     marks = [];
+    // the city map marks each problem with a circle at the zone's centre; the layer's stage tag takes its place,
+    // so the zone label, the circle and the tag do not pile up on one point
+    const takeOver = visible() && layerOn('jobs');
+    if (map.getLayer('live')) for (const [prop, on] of [['circle-opacity', .85], ['circle-stroke-opacity', 1]]) map.setPaintProperty('live', prop, takeOver ? 0 : on);
     if (!visible()) return;
     const LABEL = { open: () => 'ждёт бригаду', crew_sent: r => `${r.crew_id} едет`, on_site: r => `${r.crew_id} работает`, review: r => `${r.crew_id}: ждёт приёмки` };
     const add = (el, at, options = {}) => marks.push(new maplibregl.Marker({ element: el, ...options }).setLngLat(at).addTo(map));
@@ -167,7 +178,7 @@ window.WorkLayer = (() => {
       const el = Object.assign(document.createElement('div'), { className: `wl-crew wl-s-${r.state}` });
       el.style.setProperty('--c', STAGE[r.state][1]);
       el.innerHTML = `<i></i><span>${esc(LABEL[r.state](r))}</span>`;
-      add(el, pointOf(r), { anchor: 'left', offset: [-11, 0] });
+      add(el, pointOf(r), { anchor: 'top', offset: [0, 26] });
     }
     // each pressure meter at the head of its branch, red when the pressure fell below LOW_PRESSURE of normal
     if (layerOn('meters')) for (const m of data.meters.filter(x => x.lat != null)) {
@@ -205,8 +216,10 @@ window.WorkLayer = (() => {
 
   function bubble(ev) {
     const el = Object.assign(document.createElement('div'), { className: 'wl-pop' });
-    el.innerHTML = `<div>${ev.photo ? `<img src="${esc(ev.photo)}" alt="">` : ''}<span><b>${esc(ev.who)}</b>${esc(ev.what)}, ${esc(ev.r.name)}</span></div>`;
-    const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -16] }).setLngLat(pointOf(ev.r)).addTo(map);
+    el.innerHTML = `<div>${ev.photo ? `<img src="${esc(ev.photo)}" alt="">` : ''}<span><b>${esc(ev.who)}</b>${esc(ev.what)}, ${esc(ev.r.name)}${ev.note ? `<q>${esc(ev.note)}</q>` : ''}</span></div>`;
+    // a resident's message rises from the spot they sent it from, a crew's mark from the zone; both clear the
+    // two-line zone label the city map centres on a picked problem
+    const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -30] }).setLngLat(ev.at_point || pointOf(ev.r)).addTo(map);
     setTimeout(() => m.remove(), BUBBLE_MS);
   }
 
@@ -226,7 +239,8 @@ window.WorkLayer = (() => {
   }
 
   async function load() {
-    const get = q => fetch(OPS + q).then(r => r.ok ? r.json() : Promise.reject(r.status));
+    const pin = localStorage.getItem('ops-pin');
+    const get = q => fetch(OPS + q, { headers: q === '' && pin ? { 'x-operator-pin': pin } : {} }).then(r => r.ok ? r.json() : Promise.reject(r.status));
     try {
       const [rows, board, meters, insp] = await Promise.all([get(''), get('?board'), get('?meters'), get('?inspections')]);
       data = { rows, crews: board.crews, shown: board.public, meters, ...insp };
@@ -304,7 +318,7 @@ window.WorkLayer = (() => {
         <div class="wl-nums">${nums.map(([cls, n, label]) => `<div class="${cls}"><b>${n}</b><span>${label}</span></div>`).join('')}</div>
         ${note ? `<p class="wl-note">${note}</p>` : ''}
         <h4>Счётчики давления <small>${data.meters.some(m => m.bar != null) ? 'метки М на карте' : 'показаний пока нет'}</small></h4><div class="wl-rows">${meters}</div>
-        <h4>Что происходит</h4><ul class="wl-feed">${feed.map(e => `<li class="${e.isNew ? 'new' : ''}" data-wl-job="${e.r.id}"><time>${hhmm(e.at)}</time><span><b>${esc(e.who)}</b> ${esc(e.what)}, ${esc(e.r.name)}</span></li>`).join('') || '<li class="wl-empty">Пока тихо</li>'}</ul>
+        <h4>Что происходит</h4><ul class="wl-feed">${feed.map(e => `<li class="${e.isNew ? 'new' : ''}" data-wl-job="${e.r.id}"><time>${hhmm(e.at)}</time><span><b>${esc(e.who)}</b> ${esc(e.what)}, ${esc(e.r.name)}${e.note ? `<q>${esc(e.note)}</q>` : ''}</span>${e.photo ? `<img src="${esc(e.photo)}" alt="">` : ''}</li>`).join('') || '<li class="wl-empty">Пока тихо</li>'}</ul>
         <h4>Работы сейчас <small>${jobs.length ? 'нажмите, чтобы показать на карте' : ''}</small></h4><ul>${jobList}</ul>
         <h4>Бригады</h4><div class="wl-rows">${crews}</div>
         <h4>Закрыто сегодня</h4><ul>${done}</ul>
