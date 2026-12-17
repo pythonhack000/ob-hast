@@ -1,5 +1,5 @@
 // Telegram webhook for residents: pick a language and a place once, then report water problems with one tap.
-import { isAny, kindOf, Lang, LANG_NAMES, LANGS, PICK_LANG, T } from "./texts.ts";
+import { isAny, kindOf, Lang, LANG_NAMES, LANGS, PICK_LANG, PICK_LANGS, T } from "./texts.ts";
 import { db, hhmm, keepFile, log, must, tg } from "../_shared/work.ts";
 import { join, leave, memberOf, onCrewCallback, onCrewMessage, repairNow, showJob, tellCrew } from "../_shared/crew.ts";
 import { onInspectCallback } from "../_shared/inspect.ts";
@@ -35,7 +35,7 @@ const getSub = (chat: number) =>
 
 // someone new meets the bot with its cover; asking the language again later needs no picture
 function askLang(chat: number, first: boolean) {
-  const markup = { inline_keyboard: [LANGS.map((l) => ({ text: LANG_NAMES[l], callback_data: `l:${l}` }))] };
+  const markup = { inline_keyboard: [PICK_LANGS.map((l) => ({ text: LANG_NAMES[l], callback_data: `l:${l}` }))] };
   return first ? tg("sendPhoto", { chat_id: chat, photo: cover("hello"), caption: PICK_LANG, reply_markup: markup }) : say(chat, PICK_LANG, markup);
 }
 

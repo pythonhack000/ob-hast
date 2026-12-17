@@ -2,7 +2,9 @@
 export type Lang = "tg" | "ru" | "en";
 export const LANGS: Lang[] = ["tg", "ru", "en"];
 export const LANG_NAMES: Record<Lang, string> = { tg: "Тоҷикӣ", ru: "Русский", en: "English" };
-export const PICK_LANG = "Забонро интихоб кунед · Выберите язык · Choose a language";
+export const PICK_LANG = "Салом. Ин боти «Об ҳаст?»: вақте ки об нест, фишор паст аст ё об лой аст, ба ин ҷо нависед. Диспетчер инро дарҳол дар харита мебинад. Забонро интихоб кунед.\n\nСалом. Это бот «Об ҳаст?»: когда нет воды, слабый напор или вода мутная, пишите сюда. Диспетчер сразу видит это на карте. Выберите язык.";
+// the bot speaks to residents in Tajik and Russian; English stays only for those who picked it before
+export const PICK_LANGS: Lang[] = ["tg", "ru"];
 
 export const KINDS = ["no_water", "low_pressure", "dirty_water", "leak", "water_back"] as const;
 
