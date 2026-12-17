@@ -412,8 +412,9 @@
   const CAUSE = { pipe_burst: 'порыв трубы', joint_leak: 'течь на стыке или задвижке', blockage: 'засор', pump_stopped: 'встал насос',
     no_power: 'нет света на насосной', dig_damage: 'трубу повредили при раскопке', other: 'другая поломка' };
   const STEP = { found: 'нашли поломку', assigned: 'наряд выдан', taken: 'принял наряд', arrived: 'отметились на месте', before: 'фото до работ', cause: 'причина',
-    eta: 'срок', photo: 'фото', hold: 'отложили работу', resumed: 'продолжили работу', shutoff: 'просят перекрыть узел', shut: 'узел перекрыт', note: 'пишет', voice: 'голосовое', moved: 'поломка в другом месте', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям', told: 'написал жителям' };
-  const ACTOR = { told: 'Бот', assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер', shut: 'Диспетчер' };
+    eta: 'срок', photo: 'фото', hold: 'отложили работу', resumed: 'продолжили работу', shutoff: 'просят перекрыть узел', shut: 'узел перекрыт', note: 'пишет', voice: 'голосовое', moved: 'поломка в другом месте', after: 'фото после работ', accepted: 'принял работу', returned: 'вернул бригаде', reopened: 'снова открыто', replied: 'ответил жителям', told: 'написал жителям',
+    promised: 'написал жителям по часам', eta_missed: 'написал жителям: срок сорван' };
+  const ACTOR = { promised: 'Бот', eta_missed: 'Бот', told: 'Бот', assigned: 'Диспетчер', accepted: 'Диспетчер', returned: 'Диспетчер', reopened: 'Жители', replied: 'Диспетчер', shut: 'Диспетчер' };
   const SOURCE = { meter: 'по счётчику давления', operator: 'со звонка', crew: 'нашла бригада' };
   const ZONE = { 150: 'перекрыта часть зоны', 600: 'перекрыта вся зона', 2000: 'перекрыто больше зоны' };
   const WIDE_M = 2000;
@@ -498,7 +499,7 @@
     const said = r.cause === 'other' && r.work.filter(w => w.step === 'cause').at(-1)?.note;
     const moved = r.work.filter(w => w.step === 'moved').at(-1);
     const facts = [moved && `<b class="far">чинят в другом месте: ${esc(moved.note || '')}</b>${/от адреса заявки$/.test(moved.note || '') && r.zone_lat != null ? ` <a href="https://www.openstreetmap.org/?mlat=${r.zone_lat}&mlon=${r.zone_lng}#map=17/${r.zone_lat}/${r.zone_lng}" target="_blank" rel="noopener">на карте</a>` : ''}`,
-      r.cause && `<b>${esc(said || CAUSE[r.cause])}</b>`, r.eta && `воду обещали к ${hhmm(r.eta)}`, r.zone_m && ZONE[r.zone_m],
+      r.cause && `<b>${esc(said || CAUSE[r.cause])}</b>`, r.eta && (r.work.some(w => w.step === 'eta_missed') && r.state === 'on_site' ? `<b class="far">срок ${hhmm(r.eta)} сорван, жителям сказали</b>` : `воду обещали к ${hhmm(r.eta)}`), r.zone_m && ZONE[r.zone_m],
       r.arrived_m != null && (r.arrived_m > FAR_M ? `<b class="far">отметка в ${(r.arrived_m / 1000).toFixed(1)} км от точки</b>` : `отметка в ${r.arrived_m} м от точки`)].filter(Boolean);
     const last = step => r.work.filter(w => w.step === step && w.photo).at(-1);
     const pair = r.state === 'review' || r.state === 'fixed' ? [last('before') || last('found'), last('after')] : [];
@@ -641,7 +642,8 @@
     const from = r.sources.filter(s => s !== 'resident').map(s => SOURCE[s]);
     return `<li data-k="${r.id}"><div class="what"><i style="background:${r.state === 'fixed' ? 'var(--water)' : r.state === 'review' ? 'var(--ink)' : color}"></i><span>${head}<b>${label}</b> · ${esc(where)}</span><small class="st-${r.state}">${crewState(r)}</small></div>
       ${why}<p class="meta">${[`${r.reporters ? `${r.reporters} ${plural(r.reporters, 'житель', 'жителя', 'жителей')} с ` : 'с '}${hhmm(r.opened_at)}${from.length ? ', ' + from.join(', ') : ''}`,
-        r.state === 'open' && r.subscribers && `в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')}`, r.state !== 'open' && homesText(r.households)].filter(Boolean).join(' · ')}</p>
+        r.state === 'open' && r.subscribers && `в боте ${r.subscribers} ${plural(r.subscribers, 'подписчик', 'подписчика', 'подписчиков')}`, r.state !== 'open' && homesText(r.households),
+        r.reporters && r.next_update && `бот напишет жителям до ${hhmm(r.next_update)}`].filter(Boolean).join(' · ')}</p>
       ${work(r, 'head')}${actions(r, fixLabel)}
       <details class="fold" data-open="f${r.id}"><summary>Подробнее: ${r.reporters ? `${r.reporters} ${plural(r.reporters, 'жалоба', 'жалобы', 'жалоб')}` : 'жалобы'}${r.work.length ? ', ход работ' : ''}${r.state === 'open' ? ', ответ жителям' : ''}</summary>
         ${nearObjects(r)}${evidence(r)}${work(r, 'log')}${answer(String(r.id), r.reporters)}</details>

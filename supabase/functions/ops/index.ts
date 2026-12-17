@@ -4,6 +4,8 @@ import { ASK_WATER, db, log, must, notify, publicUrl, subscribersOf, tg } from "
 import { tellCrew } from "../_shared/crew.ts";
 import { addObject, askToFill, INSPECT, jobFromInspection, KINDS } from "../_shared/inspect.ts";
 import { setProfile } from "../_shared/profile.ts";
+import { nextUpdate, Open, tick } from "../_shared/promise.ts";
+const CRON_SECRET = Deno.env.get("CRON_SECRET");
 
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const PIN = Deno.env.get("OPERATOR_PIN")!;
@@ -477,6 +479,11 @@ Deno.serve(async (req) => {
       const code = Object.fromEntries(places.map((p) => [p.id, p.code]));
       return json(data.map(({ system_ids, ...a }) => ({ ...a, codes: system_ids.map((id: number) => code[id]) })));
     }
+    // the database's scheduler runs the answer clock every few minutes with its own secret
+    if (req.method === "POST" && url.searchParams.has("tick")) {
+      if (!CRON_SECRET || req.headers.get("x-cron-secret") !== CRON_SECRET) return json({ error: "forbidden" }, 403);
+      return json(await tick());
+    }
     if (req.method === "GET" && url.searchParams.has("zones")) {
       const { data, error } = await db.from("systems").select("code, district").eq("kind", "city_zone").order("code");
       if (error) throw new Error(error.message);
@@ -519,6 +526,7 @@ Deno.serve(async (req) => {
       // the map is public: it gets photos and the work timeline, the dispatcher also gets notes and voice messages
       return json(rows.map(({ system_id: _, subscribers, work, evidence, ...r }) => ({
         ...r, subscribers,
+        next_update: r.state === "fixed" ? null : nextUpdate({ ...r, work } as Open).toISOString(),
         // residents' photos, spots and comments are public; phone-call notes and voice stay with the dispatcher
         evidence: onePerPerson((evidence as Record<string, any>[]).filter((e) => operator || e.source === "resident")).map((e) => ({
           source: e.source, at: e.at, lat: e.lat, lng: e.lng, note: e.note, photo: e.photo && publicUrl(e.photo), sent: e.sent,
