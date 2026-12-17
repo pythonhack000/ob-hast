@@ -62,6 +62,14 @@
     display: grid; grid-template-columns: 440px 1fr; grid-template-rows: 1fr auto auto; background: var(--paper); }
   button { font: inherit; cursor: pointer; color: inherit; }
 
+  /* the left panel folds into a tab on the edge, and the map takes the whole width */
+  .fold { position: fixed; z-index: 6; top: 50%; left: 440px; width: 22px; height: 56px; margin-top: -28px; padding: 0; border: 0; border-radius: 0 6px 6px 0;
+    background: #fff; box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line), 0 -1px 0 var(--line), 2px 0 6px rgba(15, 28, 31, .08); color: var(--ink2); font-size: 16px; line-height: 1; }
+  .fold:hover { color: var(--ink); }
+  body.folded { grid-template-columns: 0 1fr; }
+  body.folded aside { visibility: hidden; padding: 0; border: 0; }
+  body.folded .fold { left: 0; }
+  body.folded .reached { left: 24px; }
   aside { grid-row: 1 / -1; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--line); padding: 18px 24px 28px; }
   #map { position: relative; }
   .brand { font-weight: 600; color: var(--ink2); display: flex; justify-content: space-between; align-items: center; }
@@ -261,7 +269,7 @@
 <script src="work.js"></script>
 
 <p class="reached" id="reached" hidden></p>
-<aside>
+<aside id="side">
   <div class="brand"><span class="logo"><svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><clipPath id="drop"><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z"/></clipPath><g clip-path="url(#drop)"><rect width="24" height="32" fill="#E3EEF0"/><path class="level" d="M-12 18.5c3-1.6 6-1.6 9 0s6 1.6 9 0 6-1.6 9 0 6 1.6 9 0 6-1.6 9 0V32H-12Z" fill="#0A7F97"/></g><path d="M12 1.5C9 6 3 13.2 3 20a9 9 0 0 0 18 0c0-6.8-6-14-9-18.5Z" fill="none" stroke="#0F1C1F" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Об ҳаст?</b><span id="where">Душанбе</span></span><span>вт 16 декабря</span></div>
   <div class="tabrow"><span class="langs" id="langs" role="group" aria-label="Язык" translate="no"><i class="pill"></i><button data-l="tg">ТҶ</button><button data-l="ru">РУ</button><button data-l="en">EN</button></span>
   <nav class="modes" role="tablist">
@@ -282,6 +290,7 @@
   <p class="src">Кварталы, улицы и бассейн самотечной станции из OpenStreetMap. Трубы проложены по улицам моделью: схема сети Водоканала закрыта. Цифры по кварталам демо. Тариф для населения 1,93 + 0,67 = 2,60 сомони за м³ и перечень КПЭ с okd.tj. Четыре водозабора на 557 тыс. м³ в сутки (диссертация ТТУ). Сингапур 142 л на человека (PUB, 2024).</p>
 </aside>
 
+<button type="button" class="fold" id="fold" aria-controls="side" aria-expanded="true" title="Свернуть панель" aria-label="Свернуть панель">‹</button>
 <div id="map"></div>
 
 <section class="bar" id="barOutage">
@@ -668,6 +677,17 @@
   const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/positron', bounds: BOUNDS, fitBoundsOptions: FIT,
     attributionControl: { compact: true }, canvasContextAttributes: { preserveDrawingBuffer: true } });
   WorkLayer.mount(map);
+  function setFold(folded) {
+    document.body.classList.toggle('folded', folded);
+    const b = $('fold');
+    b.textContent = folded ? '›' : '‹';
+    b.title = b.ariaLabel = folded ? 'Показать панель' : 'Свернуть панель';
+    b.setAttribute('aria-expanded', !folded);
+    localStorage.setItem('city-panel', folded ? 'folded' : 'open');
+    map.resize();
+  }
+  $('fold').onclick = () => setFold(!document.body.classList.contains('folded'));
+  if (localStorage.getItem('city-panel') === 'folded') setFold(true);
 
   function tag(name, cls, at, html) {
     const el = document.createElement('div'); el.className = 'tag ' + cls; el.innerHTML = html; $('map').appendChild(el);

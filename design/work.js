@@ -85,13 +85,13 @@ window.WorkLayer = (() => {
     .wl-s-open i::after { animation: wl-out-ring 1.4s ease-out infinite; }
     @keyframes wl-in-ring { from { transform: scale(3.2); opacity: 0; } 70% { opacity: .9; } to { transform: scale(1); opacity: 0; } }
     @keyframes wl-out-ring { from { transform: scale(1); opacity: .8; } to { transform: scale(2.8); opacity: 0; } }
-    .wl-pop { display: flex; gap: 8px; align-items: center; max-width: 240px; padding: 6px 10px 6px 6px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .12), 0 4px 14px rgba(15, 28, 31, .18);
+    .wl-pop > div { display: flex; gap: 8px; align-items: center; max-width: 240px; padding: 6px 10px 6px 6px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .12), 0 4px 14px rgba(15, 28, 31, .18);
       font: 12px/1.35 "Golos Text", sans-serif; color: #0F1C1F; pointer-events: none; animation: wl-pop-in .25s cubic-bezier(.2, .7, .2, 1), wl-pop-out .4s ease-in ${BUBBLE_MS - 400}ms forwards; }
-    .wl-pop img { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
+    .wl-pop > div > img { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
     .wl-pop b { display: block; font-weight: 600; }
     @keyframes wl-pop-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
     @keyframes wl-pop-out { to { opacity: 0; transform: translateY(-4px); } }
-    @media (prefers-reduced-motion: reduce) { .wl-crew i::after, .wl-pop, .wl-feed li.new { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .wl-crew i::after, .wl-pop > div, .wl-feed li.new { animation: none; } }
     .wl-meter { padding: 2px 6px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .25); font: 12px/1.3 "Golos Text", sans-serif; color: #0F1C1F; white-space: nowrap; }
     .wl-meter b { font-weight: 600; }
     .wl-meter.none { color: #7B898C; }
@@ -109,9 +109,7 @@ window.WorkLayer = (() => {
     .wl-card .dim { color: #7B898C; } .wl-card .low { color: #D23A2A; font-weight: 500; } .wl-card .gap { color: #86560A; }
     .wl-rows [data-wl-meter], .wl-rows [data-wl-obj] { cursor: pointer; }
     .wl-rows [data-wl-meter]:hover, .wl-rows [data-wl-obj]:hover { background: #F3F6F6; }
-    .wl-here { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 3px #0F1C1F, 0 0 0 6px rgba(255, 255, 255, .8); pointer-events: none; animation: wl-ring 1s ease-out 2; }
-    @keyframes wl-ring { 50% { transform: scale(1.3); } }
-    @media (prefers-reduced-motion: reduce) { .wl-here { animation: none; } }`;
+`;
 
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const hhmm = iso => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dushanbe' });
@@ -130,7 +128,7 @@ window.WorkLayer = (() => {
   const OBJ_COLOR = { repair: '#D23A2A', service: '#C9820A', ok: '#0A7F97', busy: '#0F1C1F', none: '#7B898C' };
   const OBJ_LABEL = { repair: 'нужен ремонт', service: 'нужно обслуживание', ok: 'исправен', busy: 'на ремонте', none: 'состояние не записано' };
   let popup = null;
-  let map, box, staff = false, data = null, lastOk = 0, picked = null, here = null, marks = [], seen = null, feed = [];
+  let map, box, staff = false, data = null, lastOk = 0, picked = null, marks = [], seen = null, feed = [];
   // staff get the panel open, residents a button, until either chooses
   const isOpen = () => (localStorage.getItem('work-layer') ?? (staff ? 'open' : 'closed')) === 'open';
   const visible = () => data && (data.shown || staff);
@@ -207,7 +205,7 @@ window.WorkLayer = (() => {
 
   function bubble(ev) {
     const el = Object.assign(document.createElement('div'), { className: 'wl-pop' });
-    el.innerHTML = `${ev.photo ? `<img src="${esc(ev.photo)}" alt="">` : ''}<span><b>${esc(ev.who)}</b>${esc(ev.what)}, ${esc(ev.r.name)}</span>`;
+    el.innerHTML = `<div>${ev.photo ? `<img src="${esc(ev.photo)}" alt="">` : ''}<span><b>${esc(ev.who)}</b>${esc(ev.what)}, ${esc(ev.r.name)}</span></div>`;
     const m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -16] }).setLngLat(pointOf(ev.r)).addTo(map);
     setTimeout(() => m.remove(), BUBBLE_MS);
   }
@@ -287,7 +285,8 @@ window.WorkLayer = (() => {
     const done = closed.sort((a, b) => Date.parse(b.fixed_at) - Date.parse(a.fixed_at)).map(r => {
       const pic = step => r.work.filter(w => (w.step === step || (step === 'before' && w.step === 'found')) && w.photo).at(-1);
       return `<li class="wl-done"><div class="wl-pair">${[pic('before'), pic('after')].map((w, i) => w ? `<a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} работ" loading="lazy"></a>` : `<span>${i ? 'после' : 'до'}</span>`).join('')}</div>
-        <div><b>${esc(KIND[r.kind] || r.kind)}</b> · ${esc(r.name)}<p>${esc(r.crew_id || 'без бригады')}, в ${hhmm(r.fixed_at)}, за ${duration(Date.parse(r.fixed_at) - Date.parse(r.opened_at))}</p></div></li>`;
+        <div><b>${esc(KIND[r.kind] || r.kind)}</b> · ${esc(r.name)}<p>${esc(r.crew_id || 'без бригады')}, в ${hhmm(r.fixed_at)}, за ${duration(Date.parse(r.fixed_at) - Date.parse(r.opened_at))}</p>
+          <p>${r.confirmed_yes + r.confirmed_no ? `Жители: ${r.confirmed_yes} «вода есть», ${r.confirmed_no} «воды нет»` : 'Жители ещё не ответили, есть ли вода'}</p></div></li>`;
     }).join('') || '<li class="wl-empty">Сегодня ещё ничего не закрыли</li>';
 
     // each object by its latest record, as in the dispatcher's tab
@@ -314,11 +313,9 @@ window.WorkLayer = (() => {
     box.querySelector('.wl-panel').scrollTop = scroll;
   }
 
-  // a job or an object in the panel takes the city map to its point and rings it there
+  // a job or an object in the panel takes the city map to its point
   function show(at) {
     if (!at || at[0] == null) return;
-    here?.remove();
-    here = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'wl-here' }) }).setLngLat(at).addTo(map);
     // the open panel covers the right of the map, so the point lands in the part that stays visible
     const covered = isOpen() ? box.offsetWidth + 24 : 0;
     map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 14), padding: { right: covered, left: 0, top: 0, bottom: 0 }, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700 });
@@ -328,7 +325,7 @@ window.WorkLayer = (() => {
     const t = e.target;
     if (t.closest('a')) return;
     const action = t.closest('[data-wl]')?.dataset.wl;
-    if (action) { localStorage.setItem('work-layer', action === 'open' ? 'open' : 'closed'); if (action === 'close') { here?.remove(); picked = null; } return draw(); }
+    if (action) { localStorage.setItem('work-layer', action === 'open' ? 'open' : 'closed'); if (action === 'close') picked = null; return draw(); }
     const job = t.closest('[data-wl-job]');
     if (job) {
       const r = data.rows.find(x => x.id === +job.dataset.wlJob);
