@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Об ҳаст? Пожаловаться боту</title>
+<link rel="icon" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #0F1C1F; --ink2: #47565A; --ink3: #7B898C; --water: #0A7F97; --paper: #F3F6F6; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; display: grid; place-items: center; padding: 4vmin; background: var(--paper); color: var(--ink); font: 400 20px/1.4 "Golos Text", sans-serif; }
+  main { display: grid; grid-template-columns: auto minmax(0, 34rem); gap: 6vmin; align-items: center; }
+  .qr { width: min(62vmin, 560px); padding: 3vmin; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .1); }
+  .qr img { display: block; width: 100%; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; }
+  .brand img { width: 22px; }
+  h1 { margin-top: 24px; font-size: clamp(36px, 5vw, 60px); font-weight: 600; line-height: 1.05; }
+  ol { margin-top: 28px; padding: 0; list-style: none; display: grid; gap: 14px; counter-reset: s; }
+  li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; color: var(--ink2); counter-increment: s; }
+  li::before { content: counter(s); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; }
+  .link { margin-top: 32px; font-size: 26px; font-weight: 500; color: var(--water); }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; justify-items: center; text-align: center; } li { text-align: left; } .brand { justify-content: center; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="qr"><img src="qr-bot.png" alt="QR-код: бот Об ҳаст? в Telegram, t.me/ob_hast_bot"></div>
+  <div>
+    <p class="brand"><img src="logo.svg" alt="">Об ҳаст?</p>
+    <h1>Нет воды? Скажите боту</h1>
+    <ol>
+      <li>Наведите камеру телефона на код, откроется Telegram</li>
+      <li>Нажмите, что случилось, и отправьте место, можно с фото</li>
+      <li>Жалоба сразу появится на карте, а бот напишет, когда вода пойдёт</li>
+    </ol>
+    <p class="link">t.me/ob_hast_bot</p>
+  </div>
+</main>
+</body>
+</html>
