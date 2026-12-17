@@ -22,7 +22,11 @@
   .err { margin-top: 10px; color: var(--dry); }
   ul { list-style: none; padding: 0; margin-top: 16px; }
   li { padding: 14px 0; border-top: 1px solid var(--line); }
-  #list > li { margin-bottom: 10px; padding: 14px 16px 16px 12px; border: 0; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+  #list > li { margin-bottom: 18px; padding: 0 16px 16px 12px; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgba(15, 28, 31, .07); overflow: hidden; }
+  /* each job opens with its own tinted band and number, so the eye finds where one card ends and the next starts */
+  #list > li > .what { margin: 0 -16px 10px -12px; padding: 12px 16px 12px 12px; background: #E6EEEF; border-bottom: 1px solid var(--line); align-items: center; }
+  #list > li > .what .no { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; }
+  #list > li > .what small { padding: 2px 8px; border-radius: 10px; background: #fff; color: var(--ink2); }
   #list > li .work li:first-child, #list > li ol.sent li:first-child { border-top: 0; }
   .fold { margin: 10px 0 0 20px; }
   .fold summary { cursor: pointer; color: var(--water); font-size: 14px; font-weight: 500; }
@@ -172,43 +176,47 @@
   #iMap .pin { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(15, 28, 31, .35); cursor: pointer; }
   .imap { display: grid; grid-template-columns: 1fr 320px; gap: 12px; margin-top: 12px; align-items: start; }
   .imap #iMap { margin-top: 0; }
-  #iCard { padding: 12px 14px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 14px; line-height: 1.4; }
+  #iCard, #iBody > li { padding: 0; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(15, 28, 31, .06); overflow: hidden; }
+  #iBody { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
   @media (max-width: 760px) { .imap { grid-template-columns: 1fr; } #iMap { height: 300px; } }
-  .pcard img { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 4px; margin-bottom: 8px; }
-  .pcard p { margin: 4px 0 0; }
-  .pcard .ptitle { margin-top: 0; font-size: 15px; }
-  .pcard .pstate { display: flex; align-items: center; gap: 6px; font-weight: 500; }
-  .pcard .pstate i { width: 10px; height: 10px; border-radius: 50%; }
-  .pcard .red { color: var(--dry); font-weight: 500; }
-  .pcard .now { margin-top: 8px; font-weight: 600; }
+  .ocard { font-size: 14px; line-height: 1.4; }
+  .ocard .ophoto img { display: block; width: 100%; height: 160px; object-fit: cover; }
+  .ocard .obody { padding: 12px 14px 14px; }
+  .ocard p { margin: 4px 0 0; }
+  .ocard .ptitle { margin-top: 0; font-size: 15px; }
+  .ocard .ptitle b { font-weight: 600; }
+  .ocard .pstate { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+  .ocard .pstate i { width: 10px; height: 10px; border-radius: 50%; }
+  .ocard .meta { margin: 4px 0 0; line-height: 1.5; }
+  .ocard .red { color: var(--dry); font-weight: 500; }
+  .ocard blockquote { margin: 8px 0 0; padding: 8px 10px; border-radius: 4px; background: var(--paper); color: var(--ink); }
+  .gaps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; color: var(--ink2); }
+  .gaps span { padding: 2px 8px; border-radius: 10px; background: #F6EBD6; color: #7A4E00; }
+  .ocard .now { margin-top: 10px; font-weight: 600; }
+  .ocard .acts { margin: 8px 0 0; }
+  .ocard .acts button { width: 100%; height: 40px; }
+  .ocard .acts button.on { background: var(--ink2); }
+  .ocard .chips { margin: 8px 0 0; }
+  .ocard .self { display: inline-block; margin-top: 10px; font-size: 13px; color: var(--water); }
+  .ocard .more { margin: 0 14px 12px; }
+  .ocard details { margin: 0 14px 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .ocard summary { color: var(--water); cursor: pointer; font-weight: 500; }
   .chips.crews button { display: block; text-align: left; }
   .chips.crews small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink2); font-weight: 400; }
-  .pcard .acts { margin-top: 8px; }
-  .pcard .acts button { width: 100%; height: 40px; }
-  .pcard .chips { margin-top: 8px; }
-  .pcard .more { margin-top: 8px; }
   #iMap .pin.on { width: 24px; height: 24px; box-shadow: 0 0 0 2px var(--ink); }
   .c-repair { color: var(--dry); } .c-service { color: var(--weak); } .c-ok { color: var(--water); } .c-none { color: var(--ink3); }
-  #iBody .now { margin: 6px 0 0 20px; font-weight: 500; }
-  #iBody .acts { margin-left: 20px; }
-  #iBody .chips { margin: 8px 0 0 20px; }
-  #iBody .hist { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink2); }
-  #iBody .hist li { padding: 2px 0; border: 0; }
+  #iBody .hist { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink2); }
+  #iBody .hist li { padding: 6px 0; border-top: 1px solid var(--line); }
+  #iBody .hist li:first-child { border-top: 0; }
+  #iBody .hist b { font-weight: 500; color: var(--ink); }
   #iBody .pair { max-width: 480px; }
   .journal { margin-top: 20px; }
   .journal summary { color: var(--water); cursor: pointer; font-weight: 500; }
-  #iBody .meta { line-height: 1.5; }
-  #iBody .said { margin: 6px 0 0 20px; white-space: pre-wrap; }
-  #iBody .far { margin: 6px 0 0 20px; color: var(--weak); }
-  #iBody .red { color: var(--dry); font-weight: 500; }
-  #iBody details { margin: 8px 0 0 20px; }
-  #iBody summary { color: var(--water); cursor: pointer; }
   #iBody img.big { display: block; margin-top: 8px; width: 100%; max-width: 480px; border-radius: 4px; }
   #iBody .spot, .near .spot { position: relative; display: block; margin-top: 8px; height: 180px; max-width: 480px; overflow: hidden; border-radius: 4px; background: var(--line); }
   #iBody .spot img { position: absolute; width: 256px; height: 256px; margin: 0; border-radius: 0; }
   #iBody .spot i { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; border: 4px solid var(--ink); }
   #iBody .spot::after { content: '© OpenStreetMap'; position: absolute; right: 0; bottom: 0; padding: 1px 4px; font-size: 11px; color: var(--ink2); background: rgba(255, 255, 255, .8); }
-  #iBody .acts { max-width: 480px; }
   .scroll { margin-top: 16px; overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -1005,8 +1013,7 @@
   // Case 3: field inspections. The training set ships with the case; the dispatcher reads it as a list,
   // a table or a map, asks the specialist for what a draft lacks and turns a fault into a job for a crew.
   const ISTATE = { ok: ['Исправен', 'var(--water)'], service: ['Требует обслуживания', 'var(--weak)'], repair: ['Требует ремонта', 'var(--dry)'] };
-  const FROM = { training: () => 'из учебного набора', web: r => `с телефона${r.inspector ? ', ' + r.inspector : ''}`, bot: r => `из бота бригады${r.inspector ? ', ' + r.inspector : ''}`,
-    repair: r => `после ремонта по заявке № ${r.incident_id}` };
+  const FROM = { training: () => 'учебный набор', web: () => 'форма на телефоне', bot: () => 'бот бригады', repair: r => `после ремонта, заявка № ${r.incident_id}` };
   const PIN_COLOR = { repair: '#D23A2A', service: '#C9820A', ok: '#0A7F97' };
   const JOB_NOW = { open: 'заявка ждёт бригаду во вкладке «Заявки»', crew_sent: 'бригада едет', on_site: 'бригада на месте', review: 'бригада сдала работу, примите её во вкладке «Заявки»' };
   // objects this close to a complaint's zone show up on its card with their last inspection
@@ -1029,8 +1036,9 @@
   // the journal keeps every record; each object is shown by its latest one, the rest is its history
   const shown = () => insp.rows;
   const repairing = r => isFault(r) && r.job && r.job.state !== 'fixed';
-  // what to do first: a fault next to a school or hospital, other faults, records with gaps, repairs under way, working ones
-  const rank = r => !r ? 5 : isFault(r) && !r.incident_id && !r.missing.length ? (r.near ? 0 : 1) : r.missing.length ? 2 : repairing(r) ? 3 : 4;
+  // what to do first: a fault next to a school or hospital, other faults, records with gaps, repairs under way, working ones;
+  // a fault with gaps still goes first, the crew sent to repair it brings the photos
+  const rank = r => !r ? 5 : isFault(r) && !r.incident_id ? (r.near ? 0 : 1) : r.missing.length ? 2 : repairing(r) ? 3 : 4;
   function objectsNow() {
     return insp.objects.map(o => {
       const all = insp.rows.filter(x => x.object_code === o.code);
@@ -1054,60 +1062,57 @@
     drawInspMap(now);
   }
 
-  // one line on where the object stands and at most one button that moves it on
-  function nextStep(r) {
-    if (!r) return ['Ещё не осматривали', ''];
-    if (r.source === 'repair') return [`Отремонтирован, заявка № ${r.incident_id} принята ${dmy(r.inspected_on)}`, ''];
-    if (r.missing.length) return [`Запись неполная, нет: ${r.missing.join(', ')}${r.asked_at ? `. Попросили в ${hhmm(r.asked_at)}` : ''}`,
-      r.asked_at ? '' : `<button class="quiet" data-iask="${r.id}">Попросить у специалиста</button>`];
-    if (repairing(r)) return [`На ремонте${r.job.crew_id ? `, ${r.job.crew_id}` : ''}: ${JOB_NOW[r.job.state] || r.job.state}`, ''];
+  // one line on where the object stands and at most one button that moves it on: a crew to repair a fault, the bot
+  // author asked to fill their draft, or a crew sent to look again when nobody in the bot can fill it
+  function nextStep(o, r) {
+    const look = label => ({ pick: `look:${o.code}`, label });
+    if (!r) return ['Ещё не осматривали', look('Отправить бригаду осмотреть')];
+    if (r.source === 'repair') return [`Отремонтирован, заявка № ${r.incident_id} принята ${dmy(r.inspected_on)}`];
+    if (repairing(r)) return [`На ремонте${r.job.crew_id ? `, ${r.job.crew_id}` : ''}: ${JOB_NOW[r.job.state] || r.job.state}`];
     if (isFault(r) && !r.incident_id) return [r.state === 'repair' ? 'Нужен ремонт' : 'Нужно обслуживание',
-      insp.pick === r.id ? '' : `<button data-ipick="${r.id}">Отправить бригаду</button>`];
-    return ['Исправен, делать ничего не нужно', ''];
+      { pick: `job:${r.id}`, label: r.state === 'repair' ? 'Отправить бригаду на ремонт' : 'Отправить бригаду обслужить' }];
+    if (r.missing.length && r.asked_crew) return [`Осмотр заказан ${r.asked_crew} в ${hhmm(r.asked_at)}. Новая запись придёт из бота`];
+    if (r.missing.length && r.in_bot) return r.asked_at ? [`${r.inspector} попросили дополнить в ${hhmm(r.asked_at)}`]
+      : ['Запись неполная', { ask: r.id, label: `Попросить ${r.inspector} дополнить в боте` }];
+    if (r.missing.length) return ['Запись неполная, автора нет в боте', look('Отправить бригаду осмотреть заново')];
+    return ['Исправен, делать ничего не нужно'];
   }
 
-  // the one button of an object, the crews to pick after it, and what the last press did; the list and the map card share it
-  function inspActions(o, r) {
-    const [, button] = nextStep(r);
-    return `${button ? `<div class="acts one">${button}</div>` : ''}
-      ${insp.pick === r?.id ? `${crewButtons(`data-ijob="${r.id}"`)}<div class="chips"><button type="button" data-ijob="${r.id}">Без бригады, в «Заявки»</button></div>` : ''}
-      ${insp.said[o.code] ? `<p class="done">${esc(insp.said[o.code])}</p>` : ''}`;
-  }
-
-  // the card over a pin: what the object is, its photo, where its record came from and what to do next
-  function pinCard({ o, r }) {
+  // the object card, the same next to the map and in the list: photo, what it is, its state, what the record lacks, the next step
+  function objCard({ o, r }) {
     const [label, color] = r && ISTATE[r.state] || [r ? 'Состояние не указано' : 'Нет данных', 'var(--ink3)'];
-    const [line] = nextStep(r);
-    return `<div class="pcard" data-o="${esc(o.code)}">
-      ${r?.photo ? `<a href="${esc(r.photo)}" target="_blank"><img src="${esc(r.photo)}" alt="Объект ${esc(o.code)}, ${esc(o.kind)}"></a>` : ''}
-      <p class="ptitle"><b>${esc(o.code)}</b> · ${esc(o.kind)}</p>
-      <p class="pstate"><i style="background:${color}"></i>${label}</p>
-      <p class="meta">${esc(o.address)}${o.near ? `<br><span class="red">рядом ${esc(o.near)}</span>` : ''}</p>
-      ${r?.note && r.source !== 'repair' ? `<p>${esc(r.note)}</p>` : ''}
-      ${r ? `<p class="meta">Запись ${dmy(r.inspected_on) || 'без даты'}, ${esc(FROM[r.source]?.(r) || r.source)}</p>` : ''}
-      <p class="now">${esc(line)}</p>
-      ${inspActions(o, r)}
-      <button type="button" class="more" data-ilist="${esc(o.code)}">История и все фото</button>
-    </div>`;
+    const [line, next] = nextStep(o, r), open = next?.pick && insp.pick === next.pick;
+    const button = !next ? '' : next.ask ? `<button data-iask="${next.ask}">${esc(next.label)}</button>`
+      : `<button data-ipick="${esc(next.pick)}" aria-expanded="${open}"${open ? ' class="on"' : ''}>${open ? 'Выберите бригаду' : esc(next.label)}</button>`;
+    const crewsFor = !open ? '' : next.pick.startsWith('job:') ? `${crewButtons(`data-ijob="${r.id}"`)}<div class="chips"><button type="button" data-ijob="${r.id}">Без бригады, в «Заявки»</button></div>`
+      : crewButtons(`data-iorder="${esc(o.code)}"`);
+    return `${r?.photo ? `<a class="ophoto" href="${esc(r.photo)}" target="_blank"><img src="${esc(r.photo)}" alt="Объект ${esc(o.code)}, ${esc(o.kind)}" loading="lazy"></a>` : ''}
+      <div class="obody">
+        <p class="ptitle"><b>${esc(o.code)}</b> · ${esc(o.kind)}</p>
+        <p class="pstate"><i style="background:${color}"></i>${label}</p>
+        <p class="meta">${esc(o.address)}${o.near ? ` · <span class="red">рядом ${esc(o.near)}</span>` : ''}</p>
+        ${r?.note && r.source !== 'repair' ? `<blockquote>${esc(r.note)}</blockquote>` : ''}
+        ${r ? `<p class="meta">${dmy(r.inspected_on) || 'без даты'} · ${esc(r.inspector || 'специалист не указан')} · ${esc(FROM[r.source]?.(r) || r.source)}</p>` : ''}
+        ${r?.missing.length ? `<p class="gaps">Не хватает${r.missing.map(x => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
+        <p class="now">${esc(line)}</p>
+        ${button ? `<div class="acts one">${button}</div>` : ''}
+        ${crewsFor}
+        ${insp.said[o.code] ? `<p class="done">${esc(insp.said[o.code])}</p>` : ''}
+        ${r?.missing.length && !r.in_bot ? `<a class="self" href="inspect.html?id=${r.id}">Дополнить самому, если есть фото и данные</a>` : ''}
+      </div>`;
   }
 
-  function inspItem({ o, r, past }) {
-    const [label, color] = r && ISTATE[r.state] || [r ? 'Состояние не указано' : 'Нет данных', 'var(--ink3)'];
-    const [line] = nextStep(r), ready = crews.filter(c => c.lead);
-    const before = r?.source === 'repair' ? past.find(x => x.incident_id === r.incident_id && x.photo) : null;
-    const where = r?.lat != null ? coords(r) : `${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}, точка из справочника`;
-    return `<li data-o="${esc(o.code)}"><div class="what"><i style="background:${color}"></i><span><b>${esc(o.code)}</b> · ${esc(o.kind)}</span><small>${label}</small></div>
-      <p class="meta">${esc(o.address)}${o.near ? ` · <span class="red">рядом ${esc(o.near)}</span>` : ''} · ${where}</p>
-      ${r ? `<p class="meta">Запись ${dmy(r.inspected_on) || 'без даты'}, ${esc(FROM[r.source]?.(r) || r.source)}</p>` : ''}
-      ${r?.note && r.source !== 'repair' ? `<p class="said">${esc(r.note)}</p>` : ''}
-      <p class="now">${esc(line)}</p>
-      ${inspActions(o, r)}
-      <details><summary>Фото и история</summary>
-        ${before ? `<div class="pair">${[before, r].map((w, i) => `<figure><a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} ремонта, объект ${esc(o.code)}"></a><figcaption>${i ? 'после' : 'до'}, ${dmy(w.inspected_on)}</figcaption></figure>`).join('')}</div>`
-          : r?.photo ? `<a href="${esc(r.photo)}" target="_blank"><img class="big" src="${esc(r.photo)}" alt="Объект ${esc(o.code)}, ${esc(o.kind)}" loading="lazy"></a>` : '<p class="meta">Фото нет</p>'}
-        <ul class="hist">${(r ? [r, ...past] : []).map(x => `<li>${dmy(x.inspected_on) || 'без даты'} · ${ISTATE[x.state]?.[0] || 'состояние не указано'} · ${esc(FROM[x.source]?.(x) || x.source)}${x.note ? `: ${esc(x.note)}` : ''}</li>`).join('')}</ul>
-        ${ready.length ? `<p class="meta">Осмотреть заново: ${ready.map(c => `<button type="button" class="more" data-iorder="${esc(o.code)}" data-crew="${esc(c.id)}">${esc(c.id)}</button>`).join(' ')}</p>` : ''}
-        ${r?.missing.length ? `<p class="meta"><a href="inspect.html?id=${r.id}">Дополнить самому в форме</a></p>` : ''}
+  const pinCard = x => `<div class="ocard" data-o="${esc(x.o.code)}">${objCard(x)}<button type="button" class="more" data-ilist="${esc(x.o.code)}">История осмотров</button></div>`;
+
+  function inspItem(x) {
+    const { o, r, past } = x;
+    const before = r?.source === 'repair' ? past.find(p => p.incident_id === r.incident_id && p.photo) : null;
+    const where = r?.lat != null ? coords(r) : `${o.lat?.toFixed(5) ?? '?'}, ${o.lng?.toFixed(5) ?? '?'}, точка из справочника`;
+    return `<li class="ocard" data-o="${esc(o.code)}">${objCard(x)}
+      <details><summary>История осмотров${past.length ? `: ${past.length + 1}` : ''}</summary>
+        ${before ? `<div class="pair">${[before, r].map((w, i) => `<figure><a href="${esc(w.photo)}" target="_blank"><img src="${esc(w.photo)}" alt="${i ? 'После' : 'До'} ремонта, объект ${esc(o.code)}"></a><figcaption>${i ? 'после' : 'до'}, ${dmy(w.inspected_on)}</figcaption></figure>`).join('')}</div>` : ''}
+        <p class="meta">Координаты: ${where}</p>
+        <ul class="hist">${(r ? [r, ...past] : []).map(h => `<li><b>${dmy(h.inspected_on) || 'без даты'}</b> · ${ISTATE[h.state]?.[0] || 'состояние не указано'} · ${esc(h.inspector || 'специалист не указан')}, ${esc(FROM[h.source]?.(h) || h.source)}${h.note ? `<br>${esc(h.note)}` : ''}</li>`).join('') || '<li>Записей нет</li>'}</ul>
       </details></li>`;
   }
 
@@ -1167,7 +1172,7 @@
       const at = picked.r?.lat != null ? [picked.r.lng, picked.r.lat] : [picked.o.lng, picked.o.lat];
       if (insp.fitted && !insp.map.getBounds().contains(at)) insp.map.easeTo({ center: at, duration: 300 });
     }
-    if (!insp.fitted && now.length) { insp.map.fitBounds(bounds, { padding: 50, maxZoom: 14, duration: 0 }); insp.fitted = true; }
+    if (!insp.fitted && now.length) { insp.map.fitBounds(bounds, { padding: { top: 40, right: 40, bottom: 80, left: 40 }, maxZoom: 14, duration: 0 }); insp.fitted = true; }
   }
 
   function download(name, type, text) {
@@ -1208,14 +1213,15 @@
       li?.querySelector('details')?.setAttribute('open', '');
       return li?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    if (b.dataset.ipick) { insp.pick = +b.dataset.ipick; return drawInspections(); }
+    if (b.dataset.ipick) { insp.pick = insp.pick === b.dataset.ipick ? null : b.dataset.ipick; return drawInspections(); }
     if (b.dataset.x) return EXPORTS[b.dataset.x]();
     if (b.dataset.iorder) {
       b.disabled = true;
       const body = await post({ action: 'inspect_order', object: b.dataset.iorder, crew: b.dataset.crew });
       if (!body) return;
-      insp.said[code] = body.error || `${b.dataset.crew} получила в боте просьбу осмотреть объект ${b.dataset.iorder}`;
-      return drawInspections();
+      insp.pick = null;
+      insp.said[code] = body.error || `Бригадиру ${b.dataset.crew} ушло в бот: осмотреть ${b.dataset.iorder}`;
+      return loadInspections();
     }
     const id = +(b.dataset.iask || b.dataset.ijob);
     if (!id) return;
@@ -1223,7 +1229,7 @@
     const body = await post({ action: b.dataset.iask ? 'inspect_ask' : 'inspect_job', id, crew: b.dataset.crew });
     if (!body) return;
     insp.pick = null;
-    insp.said[code] = body.error || (b.dataset.iask ? (body.sent ? 'Специалисту ушло в бот, что дополнить' : 'Записали. Этот осмотр внесён не из бота, скажите специалисту сами')
+    insp.said[code] = body.error || (b.dataset.iask ? 'Автору ушло в бот, чего не хватает, с кнопкой «Дополнить»'
       : body.crew ? `${body.crew} получила наряд в боте, заявка № ${body.incident}` : `Заявка № ${body.incident} во вкладке «Заявки», отправьте туда бригаду`);
     loadInspections();
   });

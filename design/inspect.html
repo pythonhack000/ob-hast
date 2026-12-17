@@ -35,6 +35,8 @@
   .pick button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 500; }
   .pick .row { display: flex; flex-wrap: wrap; gap: 6px; }
   .pick .row button { width: auto; }
+  .gps[aria-expanded="true"] { border-color: var(--ink); }
+  #newObj { margin-top: 8px; }
   .gps { margin-top: 8px; width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-weight: 500; cursor: pointer; }
   .states { display: grid; gap: 6px; }
   .states button { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 16px; text-align: left; cursor: pointer; transition: background-color .12s, border-color .12s; }
@@ -72,7 +74,10 @@
   </fieldset>
   <fieldset><legend>2. Какой это объект</legend>
     <input id="find" placeholder="Поиск: номер, тип или адрес" autocomplete="off" aria-label="Поиск объекта">
-    <div class="pick" id="objects"></div></fieldset>
+    <div class="pick" id="objects"></div>
+    <button type="button" class="gps" id="addNew" aria-expanded="false">Нет в списке: новый объект</button>
+    <div id="newObj" hidden><div class="pick"><div class="row" id="kinds"></div></div>
+      <input id="addr" placeholder="Адрес или ориентир: ул. Айни, у дома 50" aria-label="Адрес нового объекта" maxlength="200"></div></fieldset>
   <fieldset><legend>3. Состояние</legend><div class="states" id="states"></div></fieldset>
   <label>4. Замечание<textarea id="note" placeholder="Что увидели, например: на фланцах следы коррозии"></textarea></label>
   <fieldset><legend>5. Кто осматривал</legend><div class="pick" id="people"></div>
@@ -94,15 +99,20 @@
   let pin = localStorage.getItem('ops-pin'), objects = [], people = [], object = null, state = null, photo = null, oldPhoto = null, other = false;
   // a picked object closer than this to the phone is taken as the one being inspected
   const SURE_M = 300;
+  // the same kinds the crew bot offers for a new object
+  const KINDS = ['Задвижка', 'Водопроводный колодец', 'Канализационный колодец', 'Пожарный гидрант', 'Дождеприёмник', 'Водоразборная колонка', 'Участок трубы'];
+  let newKind = null;
+  const adding = () => !$('newObj').hidden;
+  const objectPoint = () => objects.find(o => o.code === object && o.lat != null);
   const metres = (a, b) => Math.round(Math.hypot((a.lng - b.lng) * 87000, (a.lat - b.lat) * 111000));
   const here = () => { const lat = parseFloat($('lat').value.replace(',', '.')), lng = parseFloat($('lng').value.replace(',', '.')); return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null; };
 
   function missing() {
     const out = [];
     if (!$('date').value) out.push('дата');
-    if (!object) out.push('объект');
+    if (adding() ? !newKind || !$('addr').value.trim() : !object) out.push(adding() ? 'тип и адрес объекта' : 'объект');
     if (!$('inspector').value.trim()) out.push('специалист');
-    if (!$('lat').value.trim() || !$('lng').value.trim()) out.push('координаты');
+    if (!here() && (adding() || !objectPoint())) out.push('координаты');
     if (!state) out.push('состояние');
     if (state && state !== 'ok' && !$('note').value.trim()) out.push('замечание');
     if (state && state !== 'ok' && !photo && !oldPhoto) out.push('фото');
@@ -115,6 +125,7 @@
     $('need').textContent = gaps.length ? `Не хватает: ${gaps.join(', ')}. ${state && state !== 'ok' ? 'При неисправности замечание и фото обязательны.' : ''}` : 'Всё заполнено';
     $('save').textContent = gaps.length ? 'Сохранить черновик' : 'Сохранить осмотр';
     document.querySelectorAll('#states button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === state));
+    if (!here()) $('where').textContent = !adding() && objectPoint() ? `Координаты: точка объекта ${object} из справочника` : 'Координаты: ещё нет';
   }
 
   // objects nearest to the phone first, with the distance, so a specialist who does not know the number finds it by place
@@ -156,6 +167,8 @@
       fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin }, body: JSON.stringify({ action: 'people' }) })
         .then(r => r.ok ? r.json() : { people: [] }).catch(() => ({ people: [] }))]);
     objects = data.objects; people = who.people;
+    $('kinds').innerHTML = KINDS.map(k => `<button type="button" data-k="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join('');
+    $('addNew').hidden = Boolean(editing);
     $('states').innerHTML = Object.entries(STATES).map(([k, [label, color]]) => `<button type="button" data-s="${k}" aria-pressed="false"><i style="background:${color}"></i>${label}</button>`).join('');
     $('date').value = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
     $('inspector').value = localStorage.getItem('inspector') || '';
@@ -191,7 +204,20 @@
   }
 
   $('states').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state = b.dataset.s; check(); } });
-  $('objects').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !editing) { object = b.dataset.o; drawObjects(); check(); } });
+  $('objects').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !editing) { object = b.dataset.o; $('newObj').hidden = true; $('addNew').setAttribute('aria-expanded', false); drawObjects(); check(); } });
+  $('addNew').addEventListener('click', () => {
+    $('newObj').hidden = !$('newObj').hidden;
+    $('addNew').setAttribute('aria-expanded', !$('newObj').hidden);
+    if (adding()) { object = null; drawObjects(); }
+    check();
+  });
+  $('kinds').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    newKind = b.dataset.k;
+    document.querySelectorAll('#kinds button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    check();
+  });
   $('people').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -216,7 +242,8 @@
     $('save').disabled = true;
     localStorage.setItem('inspector', $('inspector').value.trim());
     const body = { action: 'inspect', id: editing, object, date: $('date').value, inspector: $('inspector').value,
-      lat: $('lat').value.replace(',', '.'), lng: $('lng').value.replace(',', '.'), state, note: $('note').value, photo };
+      lat: $('lat').value.replace(',', '.'), lng: $('lng').value.replace(',', '.'), state, note: $('note').value, photo,
+      newObject: adding() && newKind ? { kind: newKind, address: $('addr').value } : undefined };
     const res = await fetch(OPS, { method: 'POST', headers: { 'content-type': 'application/json', 'x-operator-pin': pin }, body: JSON.stringify(body) }).catch(() => null);
     $('save').disabled = false;
     if (res?.status === 401) { localStorage.removeItem('ops-pin'); location.reload(); return; }
@@ -225,6 +252,12 @@
     $('result').innerHTML = out.error ? `<span class="err">${esc(out.error)}</span>`
       : out.missing.length ? `Сохранено черновиком, не хватает: ${esc(out.missing.join(', '))}. <a href="inspect.html?id=${out.id}">Дополнить</a> · <a href="inspect.html">Новый осмотр</a>`
       : `Осмотр сохранён, диспетчер его видит. <a href="inspect.html">Новый осмотр</a> · <a href="operator.html#inspections">Все осмотры</a>`;
+    // a new object is in the register now: the next press updates this record instead of adding the object twice
+    if (!out.error && adding()) {
+      objects.push({ code: out.object_code, kind: newKind, address: $('addr').value.trim(), ...here() });
+      object = out.object_code; $('newObj').hidden = true; $('addNew').hidden = true; drawObjects();
+      $('result').insertAdjacentHTML('afterbegin', `Объект ${esc(out.object_code)} добавлен в справочник. `);
+    }
     // a second press updates the same record instead of making a copy
     if (!out.error && !editing) { editing = out.id; history.replaceState(null, '', `inspect.html?id=${out.id}`); }
     if (!out.error && photo) { oldPhoto = true; photo = null; }

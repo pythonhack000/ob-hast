@@ -2,7 +2,7 @@
 // send a crew, accept or return its work, close, announce, file a call, take a meter reading.
 import { ASK_WATER, db, log, must, notify, publicUrl, subscribersOf, tg } from "../_shared/work.ts";
 import { tellCrew } from "../_shared/crew.ts";
-import { askToFill, INSPECT } from "../_shared/inspect.ts";
+import { addObject, askToFill, INSPECT, KINDS } from "../_shared/inspect.ts";
 
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const PIN = Deno.env.get("OPERATOR_PIN")!;
@@ -256,10 +256,13 @@ async function people() {
 
 // the web form: a new record, or more fields for a draft; whatever is missing stays listed on the record
 async function saveInspection(body: Record<string, any>) {
-  const object = String(body.object ?? "");
-  if (!(await must<{ code: string } | null>(db.from("objects").select("code").eq("code", object).maybeSingle()))) return json({ error: "Выберите объект из справочника" }, 400);
   const num = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
   const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max) || null;
+  // an object the register does not have yet is added with the point of this inspection
+  const fresh = body.newObject && KINDS.includes(body.newObject.kind) ? text(body.newObject.address, 200) : null;
+  if (body.newObject && !fresh) return json({ error: "Для нового объекта нужны тип и адрес" }, 400);
+  const object = fresh ? await addObject(body.newObject.kind, fresh, num(body.lat), num(body.lng)) : String(body.object ?? "");
+  if (!(await must<{ code: string } | null>(db.from("objects").select("code").eq("code", object).maybeSingle()))) return json({ error: "Выберите объект из справочника" }, 400);
   const change: Record<string, unknown> = {
     object_code: object, inspected_on: /^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "") ? body.date : null,
     inspector: text(body.inspector, 80), lat: num(body.lat), lng: num(body.lng),
@@ -279,7 +282,7 @@ async function saveInspection(body: Record<string, any>) {
     ? await must<{ id: number }[]>(db.from("inspections").update(change).eq("id", id).select("id"))
     : [await must<{ id: number }>(db.from("inspections").insert({ ...change, source: "web" }).select("id").single())];
   if (!saved.length) return json({ error: "Такого осмотра нет" }, 404);
-  const row = await must<{ id: number; missing: string[] }>(db.from("inspection_list").select("id, missing").eq("id", saved[0].id).single());
+  const row = await must<{ id: number; missing: string[]; object_code: string }>(db.from("inspection_list").select("id, missing, object_code").eq("id", saved[0].id).single());
   return json(row);
 }
 
@@ -313,17 +316,22 @@ async function jobFromInspection(id: number, crewId: string) {
   return json({ id, incident: filed.incident, crew: crewId });
 }
 
-// the dispatcher sends a crew to inspect an object, for example one next to residents' complaints
+// the dispatcher sends a crew to inspect an object: one next to complaints, one never inspected, or one whose
+// last record has gaps that nobody in the bot can fill; the lead's new record replaces the old one on the map
 async function orderInspection(code: string, crewId: string) {
   const o = await must<{ code: string; kind: string; address: string } | null>(db.from("objects").select("code, kind, address").eq("code", code).maybeSingle());
   if (!o) return json({ error: "Нет такого объекта" }, 404);
-  const people = await must<{ chat_id: number }[]>(db.from("crew_members").select("chat_id").eq("crew_id", crewId));
-  if (!people.length) return json({ error: `В ${crewId} никого нет в боте` }, 400);
+  const people = await must<{ chat_id: number }[]>(db.from("crew_members").select("chat_id").eq("crew_id", crewId).eq("role", "lead"));
+  if (!people.length) return json({ error: `У ${crewId} нет бригадира в боте` }, 400);
+  const last = await must<{ id: number; missing: string[] } | null>(db.from("inspection_list").select("id, missing")
+    .eq("object_code", code).order("inspected_on", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(1).maybeSingle());
   for (const p of people) {
     const lang = await langOfChat(p.chat_id);
-    const text = lang === "tg" ? `Диспетчер хоҳиш мекунад, ки иншоотро муоина кунед: ${o.code}, ${o.kind}, ${o.address}.` : `Диспетчер просит осмотреть объект ${o.code}: ${o.kind}, ${o.address}.`;
+    const gaps = last?.missing.length ? (lang === "tg" ? `\nДар сабти охирин нест: ${last.missing.join(", ")}.` : `\nВ прошлой записи нет: ${last.missing.join(", ")}.`) : "";
+    const text = (lang === "tg" ? `Диспетчер хоҳиш мекунад, ки иншоотро муоина кунед: ${o.code}, ${o.kind}, ${o.address}.` : `Диспетчер просит осмотреть объект ${o.code}: ${o.kind}, ${o.address}.`) + gaps;
     await tg("sendMessage", { chat_id: p.chat_id, text, reply_markup: { inline_keyboard: [[{ text: INSPECT[lang].inspect, callback_data: `o:${o.code}` }]] } });
   }
+  if (last) await must(db.from("inspections").update({ asked_at: new Date().toISOString(), asked_crew: crewId }).eq("id", last.id));
   return json({ object: code, crew: crewId, sent: people.length });
 }
 

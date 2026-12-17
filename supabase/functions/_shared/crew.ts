@@ -379,7 +379,7 @@ export async function onCrewMessage(m: Member, lang: Lang, msg: Record<string, a
   const t = T[pick(lang)], text: string = msg.text ?? "", awaiting = m.awaiting ?? "";
   const photoId: string | undefined = msg.photo?.at(-1)?.file_id;
 
-  if (awaiting.startsWith("insp:")) return onInspectMessage(m, lang, awaiting, msg, () => showJob(m, lang));
+  if (awaiting.startsWith("insp")) return onInspectMessage(m, lang, awaiting, msg, () => showJob(m, lang));
   if (isInspectButton(text)) return listObjects(m, lang);
   if (is(text, "found")) {
     await setAwaiting(m, "found_place");

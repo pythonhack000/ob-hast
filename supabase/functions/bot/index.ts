@@ -218,7 +218,7 @@ async function onCallback(cb: Record<string, any>) {
     const member = await memberOf(chat);
     if (member) return onCrewCallback(member, lang, type, value);
   }
-  if (["o", "q", "f", "x"].includes(type)) {
+  if (["o", "p", "b", "v", "q", "f", "x"].includes(type)) {
     const member = await memberOf(chat);
     if (member) return onInspectCallback(member, lang, type, value, () => showJob(member, lang));
   }

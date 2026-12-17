@@ -20,10 +20,11 @@ export async function tg(method: string, body: Record<string, unknown>) {
   return out;
 }
 
-export async function must<T>(query: PromiseLike<{ data: T; error: { message: string } | null }>) {
+// supabase-js types data as possibly null next to an error; after the error check it is what the query returns
+export async function must<T>(query: PromiseLike<{ data: unknown; error: { message: string } | null }>) {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return data;
+  return data as T;
 }
 
 // join codes for crew links: 12 hex characters from the cryptographic source
