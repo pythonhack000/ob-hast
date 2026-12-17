@@ -96,6 +96,19 @@ window.WorkLayer = (() => {
     .wl-meter b { font-weight: 600; }
     .wl-meter.none { color: #7B898C; }
     .wl-meter.low { background: #D23A2A; color: #fff; box-shadow: none; }
+    .wl-meter { cursor: pointer; border: 0; }
+    .wl-obj { width: 30px; height: 20px; padding: 0; border: 2px solid #fff; border-radius: 4px; background: var(--c); color: #fff; font: 600 10px/1 "Golos Text", sans-serif; cursor: pointer; box-shadow: 0 0 0 1px rgba(15, 28, 31, .3); }
+    .wl-show { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; font-size: 12px; color: #47565A; align-items: center; }
+    .wl-show button { height: 26px; padding: 0 10px; border: 1px solid rgba(15, 28, 31, .15); border-radius: 13px; background: #fff; font-size: 12px; cursor: pointer; }
+    .wl-show button[aria-pressed="true"] { background: #0F1C1F; border-color: #0F1C1F; color: #fff; }
+    .wl-card .maplibregl-popup-content { padding: 10px 12px; border-radius: 6px; font: 13px/1.4 "Golos Text", sans-serif; color: #0F1C1F; }
+    .wl-card img { display: block; width: 100%; height: 120px; object-fit: cover; border-radius: 4px; margin-bottom: 6px; }
+    .wl-card b { font-weight: 600; }
+    .wl-card p { margin: 4px 0 0; }
+    .wl-card p i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .wl-card .dim { color: #7B898C; } .wl-card .low { color: #D23A2A; font-weight: 500; } .wl-card .gap { color: #86560A; }
+    .wl-rows [data-wl-meter], .wl-rows [data-wl-obj] { cursor: pointer; }
+    .wl-rows [data-wl-meter]:hover, .wl-rows [data-wl-obj]:hover { background: #F3F6F6; }
     .wl-here { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 3px #0F1C1F, 0 0 0 6px rgba(255, 255, 255, .8); pointer-events: none; animation: wl-ring 1s ease-out 2; }
     @keyframes wl-ring { 50% { transform: scale(1.3); } }
     @media (prefers-reduced-motion: reduce) { .wl-here { animation: none; } }`;
@@ -111,6 +124,12 @@ window.WorkLayer = (() => {
   }
   const pointOf = r => [r.zone_lng ?? r.lng, r.zone_lat ?? r.lat];
 
+  // what the layer draws on the map; the dispatcher can hide a kind to see the rest
+  const SHOW = { jobs: 'работы', meters: 'счётчики', objects: 'объекты осмотров' };
+  const layerOn = key => localStorage.getItem('work-show-' + key) !== 'off';
+  const OBJ_COLOR = { repair: '#D23A2A', service: '#C9820A', ok: '#0A7F97', busy: '#0F1C1F', none: '#7B898C' };
+  const OBJ_LABEL = { repair: 'нужен ремонт', service: 'нужно обслуживание', ok: 'исправен', busy: 'на ремонте', none: 'состояние не записано' };
+  let popup = null;
   let map, box, staff = false, data = null, lastOk = 0, picked = null, here = null, marks = [], seen = null, feed = [];
   // staff get the panel open, residents a button, until either chooses
   const isOpen = () => (localStorage.getItem('work-layer') ?? (staff ? 'open' : 'closed')) === 'open';
@@ -125,26 +144,65 @@ window.WorkLayer = (() => {
     ]).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   }
 
-  // the live marks: one per open job, animated by its stage, and a bubble over the point for each new event
+  const latestObjects = () => data.objects.map(o => {
+    const r = data.inspections.find(x => x.object_code === o.code);
+    return { o, r, group: r?.job && r.job.state !== 'fixed' ? 'busy' : r?.state || 'none' };
+  });
+
+  // the live marks: one per open job, animated by its stage, the pressure meters and the inspected objects
   function drawMarks() {
     for (const m of marks) m.remove();
     marks = [];
     if (!visible()) return;
     const LABEL = { open: () => 'ждёт бригаду', crew_sent: r => `${r.crew_id} едет`, on_site: r => `${r.crew_id} работает`, review: r => `${r.crew_id}: ждёт приёмки` };
-    for (const r of data.rows.filter(x => x.state !== 'fixed' && x.lat != null)) {
+    const add = (el, at, options = {}) => marks.push(new maplibregl.Marker({ element: el, ...options }).setLngLat(at).addTo(map));
+    if (layerOn('objects')) for (const x of latestObjects()) {
+      const at = x.r?.lat != null ? [x.r.lng, x.r.lat] : [x.o.lng, x.o.lat];
+      if (at[0] == null) continue;
+      const el = Object.assign(document.createElement('button'), { type: 'button', className: 'wl-obj', title: `${x.o.code} ${x.o.kind}: ${OBJ_LABEL[x.group]}` });
+      el.style.setProperty('--c', OBJ_COLOR[x.group]);
+      el.textContent = x.o.code;
+      el.onclick = e => { e.stopPropagation(); objectCard(x, at); };
+      add(el, at);
+    }
+    if (layerOn('jobs')) for (const r of data.rows.filter(x => x.state !== 'fixed' && x.lat != null)) {
       const el = Object.assign(document.createElement('div'), { className: `wl-crew wl-s-${r.state}` });
       el.style.setProperty('--c', STAGE[r.state][1]);
       el.innerHTML = `<i></i><span>${esc(LABEL[r.state](r))}</span>`;
-      marks.push(new maplibregl.Marker({ element: el, anchor: 'left', offset: [-11, 0] }).setLngLat(pointOf(r)).addTo(map));
+      add(el, pointOf(r), { anchor: 'left', offset: [-11, 0] });
     }
     // each pressure meter at the head of its branch, red when the pressure fell below LOW_PRESSURE of normal
-    for (const m of data.meters.filter(x => x.lat != null)) {
+    if (layerOn('meters')) for (const m of data.meters.filter(x => x.lat != null)) {
       const low = m.bar != null && m.bar < m.normal_bar * LOW_PRESSURE;
-      const el = Object.assign(document.createElement('div'), { className: 'wl-meter' + (low ? ' low' : m.bar == null ? ' none' : ''),
-        title: `${m.id}, ${m.name}: ${m.bar == null ? 'нет показаний' : `${m.bar} из ${m.normal_bar} бар`}` });
+      const el = Object.assign(document.createElement('button'), { type: 'button', className: 'wl-meter' + (low ? ' low' : m.bar == null ? ' none' : '') });
       el.innerHTML = `<b>${esc(m.id)}</b>${m.bar == null ? '' : ` ${String(m.bar).replace('.', ',')} бар`}`;
-      marks.push(new maplibregl.Marker({ element: el }).setLngLat([m.lng, m.lat]).addTo(map));
+      el.onclick = e => { e.stopPropagation(); meterCard(m); };
+      add(el, [m.lng, m.lat]);
     }
+  }
+
+  function card(at, html) {
+    popup?.remove();
+    popup = new maplibregl.Popup({ offset: 14, maxWidth: '280px', className: 'wl-card' }).setLngLat(at).setHTML(html).addTo(map);
+  }
+
+  function meterCard(m) {
+    const low = m.bar != null && m.bar < m.normal_bar * LOW_PRESSURE, bar = v => String(v).replace('.', ',');
+    card([m.lng, m.lat], `<b>${esc(m.id)} · ${esc(m.name)}</b>
+      <p class="${low ? 'low' : ''}">${m.bar == null ? 'Показаний ещё нет' : `${bar(m.bar)} бар из ${bar(m.normal_bar)}, ${Math.round(m.bar / m.normal_bar * 100)}% нормы${m.read_at ? `, в ${hhmm(m.read_at)}` : ''}`}</p>
+      ${low ? '<p class="low">Ниже 60% нормы: заявки на все зоны ветки открыты сами</p>' : ''}
+      <p class="dim">Ветка кормит: ${esc(m.zones.join(', '))}</p>`);
+  }
+
+  function objectCard(x, at) {
+    const { o, r, group } = x;
+    card(at, `${r?.photo ? `<a href="${esc(r.photo)}" target="_blank"><img src="${esc(r.photo)}" alt="Объект ${esc(o.code)}"></a>` : ''}
+      <b>${esc(o.code)} · ${esc(o.kind)}</b><p><i style="background:${OBJ_COLOR[group]}"></i>${OBJ_LABEL[group]}</p>
+      <p class="dim">${esc(o.address)}${o.near ? ` · рядом ${esc(o.near)}` : ''}</p>
+      ${r?.note ? `<p>${esc(r.note)}</p>` : ''}
+      ${r ? `<p class="dim">Осмотр ${r.inspected_on ? r.inspected_on.split('-').reverse().join('.') : 'без даты'}${r.inspector ? ', ' + esc(r.inspector) : ''}</p>` : '<p class="dim">Ещё не осматривали</p>'}
+      ${r?.missing.length ? `<p class="gap">Не хватает: ${esc(r.missing.join(', '))}</p>` : ''}
+      ${staff ? `<p><a href="operator.html#inspections">Открыть в диспетчерской</a></p>` : ''}`);
   }
 
   function bubble(ev) {
@@ -223,7 +281,7 @@ window.WorkLayer = (() => {
 
     const meters = data.meters.map(m => {
       const low = m.bar != null && m.bar < m.normal_bar * LOW_PRESSURE;
-      return `<div><b>${esc(m.id)}</b><span>${esc(m.name)}</span><small class="${low ? 'low' : ''}">${m.bar == null ? 'нет показаний' : `${String(m.bar).replace('.', ',')} из ${String(m.normal_bar).replace('.', ',')} бар`}</small></div>`;
+      return `<div data-wl-meter="${esc(m.id)}"><b>${esc(m.id)}</b><span>${esc(m.name)}</span><small class="${low ? 'low' : ''}">${m.bar == null ? 'нет показаний' : `${String(m.bar).replace('.', ',')} из ${String(m.normal_bar).replace('.', ',')} бар`}</small></div>`;
     }).join('');
 
     const done = closed.sort((a, b) => Date.parse(b.fixed_at) - Date.parse(a.fixed_at)).map(r => {
@@ -233,16 +291,17 @@ window.WorkLayer = (() => {
     }).join('') || '<li class="wl-empty">Сегодня ещё ничего не закрыли</li>';
 
     // each object by its latest record, as in the dispatcher's tab
-    const latest = data.objects.map(o => ({ o, r: data.inspections.find(x => x.object_code === o.code) }));
+    const latest = latestObjects();
     const faults = latest.filter(x => x.r && (x.r.state === 'repair' || x.r.state === 'service'));
     const objects = `<div class="wl-chips">${Object.entries(ISTATE).map(([k, [label, bg, fg]]) => `<span style="background:${bg};color:${fg}">${label}: ${latest.filter(x => x.r?.state === k).length}</span>`).join('')}</div>
-      <div class="wl-rows">${faults.map(({ o, r }) => `<div data-wl-obj="${esc(o.code)}" style="cursor:pointer"><b>${esc(o.code)}</b><span>${esc(o.kind)}, ${esc(o.address)}</span><small>${r.job && r.job.state !== 'fixed' ? 'на ремонте' : ISTATE[r.state][0].toLowerCase()}</small></div>`).join('') || '<p class="wl-empty">Неисправных нет</p>'}</div>`;
+      <div class="wl-rows">${faults.map(({ o, group }) => `<div data-wl-obj="${esc(o.code)}"><b>${esc(o.code)}</b><span>${esc(o.kind)}, ${esc(o.address)}</span><small>${OBJ_LABEL[group]}</small></div>`).join('') || '<p class="wl-empty">Неисправных нет</p>'}</div>`;
 
     const scroll = box.querySelector('.wl-panel')?.scrollTop ?? 0;
     box.innerHTML = `<section class="wl-panel" aria-label="Работы водоканала">
       <div class="wl-head"><b>Работы водоканала</b><small class="${stale ? 'stale' : ''}">${stale ? `нет связи с ${hhmm(new Date(lastOk).toISOString())}` : lastOk ? `обновлено ${new Date(lastOk).toLocaleTimeString('ru-RU', { timeZone: 'Asia/Dushanbe' })}` : ''}</small><button type="button" data-wl="close">Свернуть</button></div>
       <div class="wl-body">
         ${staff && !data.shown ? '<p class="wl-staff">Этот слой видит только водоканал. Показать его жителям можно в диспетчерской, вкладка «Бригады».</p>' : ''}
+        <div class="wl-show">На карте:${Object.entries(SHOW).map(([k, label]) => `<button type="button" data-wl-show="${k}" aria-pressed="${layerOn(k)}">${label}</button>`).join('')}</div>
         <div class="wl-nums">${nums.map(([cls, n, label]) => `<div class="${cls}"><b>${n}</b><span>${label}</span></div>`).join('')}</div>
         ${note ? `<p class="wl-note">${note}</p>` : ''}
         <h4>Счётчики давления <small>${data.meters.some(m => m.bar != null) ? 'метки М на карте' : 'показаний пока нет'}</small></h4><div class="wl-rows">${meters}</div>
@@ -275,10 +334,14 @@ window.WorkLayer = (() => {
       const r = data.rows.find(x => x.id === +job.dataset.wlJob);
       picked = r.id; draw(); return show(pointOf(r));
     }
-    const obj = t.closest('[data-wl-obj]');
-    if (obj) {
-      const o = data.objects.find(x => x.code === obj.dataset.wlObj), r = data.inspections.find(x => x.object_code === o.code);
-      show(r?.lat != null ? [r.lng, r.lat] : [o.lng, o.lat]);
+    const toggle = t.closest('[data-wl-show]')?.dataset.wlShow;
+    if (toggle) { localStorage.setItem('work-show-' + toggle, layerOn(toggle) ? 'off' : 'on'); drawMarks(); return draw(); }
+    const meter = data.meters.find(m => m.id === t.closest('[data-wl-meter]')?.dataset.wlMeter);
+    if (meter) { show([meter.lng, meter.lat]); return meterCard(meter); }
+    const x = latestObjects().find(y => y.o.code === t.closest('[data-wl-obj]')?.dataset.wlObj);
+    if (x) {
+      const at = x.r?.lat != null ? [x.r.lng, x.r.lat] : [x.o.lng, x.o.lat];
+      show(at); objectCard(x, at);
     }
   }
 
